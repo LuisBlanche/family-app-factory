@@ -14,13 +14,11 @@
       <p id="hub-desc" class="muted">
         Install once on your Android phone to get all your family helpers, instant applets, and automatic updates—no app store needed.
       </p>
-      <div style="margin: 20px 0;">
-        <a id="download-btn" class="btn btn-primary" style="padding: 14px 28px; font-size: 1rem;" hidden>
+      <div style="margin: 20px 0; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+        <a id="download-btn" href="/download/family-hub.apk" download="family-hub-release.apk" class="btn btn-primary" style="padding: 14px 28px; font-size: 1rem;">
           Download Family Hub APK
         </a>
-        <p id="no-apk-msg" class="muted small">
-          The latest Family Hub installer link will appear here once published.
-        </p>
+        <a id="mirror-link" class="muted small" hidden>Direct GitHub Mirror</a>
       </div>
       <div class="mini-card" style="text-align: left;">
         <strong>Quick 3-step setup</strong>
@@ -29,6 +27,9 @@
           <li>Open <strong>Family Hub</strong> and tap <strong>Phone Setup</strong>.</li>
           <li>Scan the family pairing QR code—every future app works automatically.</li>
         </ol>
+        <p class="muted small" style="margin: 12px 0 0;">
+          Using Brave or Chrome? If the download bar pauses at 100%, open <strong>Menu (⋮) → Downloads</strong> and tap <strong>Keep</strong> or tap the file in your <strong>Files</strong> app.
+        </p>
       </div>
       <p style="margin-top: 18px;"><a href="/" class="muted small">Admin console</a></p>
     </section>
@@ -40,10 +41,9 @@
         if (info.name) document.getElementById('hub-name').textContent = info.name + (info.versionName ? ' v' + info.versionName : '');
         if (info.description) document.getElementById('hub-desc').textContent = info.description;
         if (info.apkDownloadUrl) {
-          const btn = document.getElementById('download-btn');
-          btn.href = info.apkDownloadUrl;
-          btn.hidden = false;
-          document.getElementById('no-apk-msg').hidden = true;
+          const mirror = document.getElementById('mirror-link');
+          mirror.href = info.apkDownloadUrl;
+          mirror.hidden = false;
         }
       })
       .catch(() => {});

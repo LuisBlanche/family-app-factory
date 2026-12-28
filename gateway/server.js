@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import QRCode from 'qrcode';
@@ -518,7 +519,7 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
   res.json(links);
 });
 
-app.get('/v1/public/hub-info', async (_req, res) => {
+async function resolveHubInfo() {
   const { db: firestore } = ensureFirebaseAdmin();
   const fallback = {
     name: 'Family Hub',
@@ -527,22 +528,71 @@ app.get('/v1/public/hub-info', async (_req, res) => {
     description: 'Install once to unlock all your family apps, zero-login pairing, and instant AI applets.',
   };
   if (!firestore) {
-    return res.json(fallback);
+    return fallback;
   }
   try {
     const snap = await firestore.collection('apps').doc('family-hub').get();
     if (!snap.exists) {
-      return res.json(fallback);
+      return fallback;
     }
     const d = snap.data();
-    return res.json({
+    return {
       name: d.name || fallback.name,
       versionName: d.latestVersionName || fallback.versionName,
       apkDownloadUrl: d.apkDownloadUrl || fallback.apkDownloadUrl,
       description: d.description || fallback.description,
-    });
+    };
   } catch {
-    return res.json(fallback);
+    return fallback;
+  }
+}
+
+function isAllowedApkSource(url) {
+  return typeof url === 'string' && (
+    url.startsWith('https://github.com/') ||
+    url.startsWith('https://release-assets.githubusercontent.com/')
+  );
+}
+
+app.get('/v1/public/hub-info', async (_req, res) => {
+  res.json(await resolveHubInfo());
+});
+
+app.get('/download/family-hub.apk', async (req, res) => {
+  try {
+    const info = await resolveHubInfo();
+    if (!isAllowedApkSource(info.apkDownloadUrl)) {
+      return res.status(400).json({ error: 'Configured APK URL is not an allowed GitHub HTTPS source.' });
+    }
+    const upstream = await fetch(info.apkDownloadUrl, {
+      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!upstream.ok) {
+      return res.status(502).json({ error: `Upstream APK download failed (HTTP ${upstream.status}).` });
+    }
+
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="family-hub-release.apk"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const contentLength = upstream.headers.get('content-length');
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
+    }
+
+    if (req.method === 'HEAD' || !upstream.body) {
+      return res.end();
+    }
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (err) {
+    console.error('APK proxy download error:', err.message);
+    if (!res.headersSent) {
+      res.status(502).json({ error: 'Unable to stream Family Hub APK right now.' });
+    } else {
+      res.end();
+    }
   }
 });
 
