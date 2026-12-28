@@ -307,6 +307,57 @@
         "ownerId",
         "createdAt"
       ]
+    },
+    "AppItem": {
+      "title": "AppItem",
+      "description": "Shared household item tracked by a stateful family app (e.g., registered house plant).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "appSlug": { "type": "string", "maxLength": 60 },
+        "kind": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "groupName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "maxLength": 32 },
+        "thumbnailBase64": { "type": "string", "maxLength": 65000 },
+        "scheduleIntervalDays": { "type": "integer" },
+        "lastActionAt": { "type": "string", "format": "date-time" },
+        "nextDueAt": { "type": "string", "format": "date-time" },
+        "lastActionBy": { "type": "string", "maxLength": 80 },
+        "data": { "type": "object" },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "appSlug", "kind", "title", "subtitle", "groupName", "status",
+        "thumbnailBase64", "scheduleIntervalDays", "lastActionBy", "data",
+        "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "AppEvent": {
+      "title": "AppEvent",
+      "description": "Timeline event or photo checkup attached to a household item.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "appSlug": { "type": "string", "maxLength": 60 },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "healthStatus": { "type": "string", "maxLength": 32 },
+        "bullets": { "type": "array", "maxItems": 10 },
+        "warning": { "type": "string", "maxLength": 500 },
+        "thumbnailBase64": { "type": "string", "maxLength": 65000 },
+        "actorName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "appSlug", "itemId", "eventType", "title", "summary",
+        "healthStatus", "bullets", "warning", "thumbnailBase64", "actorName", "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -325,6 +376,14 @@
     "/usage_logs/{logId}": {
       "schema": "UsageLog",
       "description": "Server-written metadata logs of family AI requests."
+    },
+    "/app_items/{itemId}": {
+      "schema": "AppItem",
+      "description": "Shared household items synced across family phones via the gateway."
+    },
+    "/app_events/{eventId}": {
+      "schema": "AppEvent",
+      "description": "Photo checkups, watering logs, and diagnosis history linked to household items."
     }
   }
 }

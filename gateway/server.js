@@ -7,7 +7,7 @@ import express from 'express';
 import QRCode from 'qrcode';
 import { initializeApp as initAdminApp, getApps as getAdminApps, applicationDefault } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import { getFirestore as getAdminFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getFirestore as getAdminFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -444,7 +444,12 @@ async function requireDevice(req, res, next) {
       }
       const dailyLimit = Number(d.dailyLimit || 100);
       const count = d.lastQuotaDate === today ? Number(d.requestsToday || 0) : 0;
-      const shouldConsume = req.method === 'POST';
+      const shouldConsume = req.method === 'POST' && (
+        req.path.startsWith('/v1/vision') ||
+        req.path.startsWith('/v1/voice') ||
+        req.path.startsWith('/v1/chat') ||
+        req.path.startsWith('/v1/ai/')
+      );
 
       if (shouldConsume && count >= dailyLimit) {
         return { errorStatus: 429, errorMessage: `Daily limit of ${dailyLimit} requests reached. Resets at midnight UTC.` };
@@ -746,6 +751,23 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
       inputModes: ['camera', 'gallery', 'voice', 'text'],
       quickPrompts: ['Summarize & deadlines', 'Do I need to pay?', 'Translate to French'],
     },
+    {
+      slug: 'plant-care',
+      name: 'Plant Care',
+      description: 'Register your house plants, identify species by photo, track watering across the family, and diagnose sick plants with photo history.',
+      iconEmoji: '🌿',
+      accentHex: '#15803D',
+      deliveryMode: 'apk',
+      packageName: 'com.familyfactory.plantcare',
+      latestVersionCode: 1,
+      latestVersionName: '1.1.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.1.0/plant-care-release.apk',
+      apkSha256: '',
+      modelAlias: 'vision-default',
+      systemPrompt: 'You are a helpful botanist and houseplant care specialist for a family home.',
+      inputModes: ['camera', 'gallery', 'voice', 'text'],
+      quickPrompts: ['Identify plant', 'Yellow leaves', 'Drooping stems', 'Watering advice'],
+    },
   ];
 
   const batch = firestore.batch();
@@ -998,6 +1020,599 @@ async function handleVoiceOrChat(req, res, endpoint) {
 
 app.post('/v1/voice', requireDevice, (req, res) => handleVoiceOrChat(req, res, 'voice'));
 app.post('/v1/chat', requireDevice, (req, res) => handleVoiceOrChat(req, res, 'chat'));
+
+// --- v2 Stateful Household App Platform API ---
+
+function isValidAppSlug(slug) {
+  return typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,59}$/.test(slug);
+}
+
+function toEpochMs(val) {
+  if (!val) return 0;
+  if (typeof val.toMillis === 'function') return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return 0;
+}
+
+function sanitizeStringMap(raw, maxEntries = 20, maxValueLen = 1000) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const entries = Object.entries(raw).slice(0, maxEntries);
+  for (const [k, v] of entries) {
+    const key = String(k).trim().slice(0, 60);
+    if (!key) continue;
+    out[key] = String(v ?? '').slice(0, maxValueLen);
+  }
+  return out;
+}
+
+function serializeItem(id, d) {
+  return {
+    id,
+    appSlug: d.appSlug || '',
+    kind: d.kind || 'item',
+    title: d.title || '',
+    subtitle: d.subtitle || '',
+    groupName: d.groupName || '',
+    status: d.status || 'healthy',
+    thumbnailBase64: d.thumbnailBase64 || '',
+    scheduleIntervalDays: Number(d.scheduleIntervalDays || 0),
+    lastActionAtMs: toEpochMs(d.lastActionAt),
+    nextDueAtMs: toEpochMs(d.nextDueAt),
+    lastActionBy: d.lastActionBy || '',
+    data: d.data && typeof d.data === 'object' ? d.data : {},
+    createdBy: d.createdBy || '',
+    createdAtMs: toEpochMs(d.createdAt),
+    updatedAtMs: toEpochMs(d.updatedAt),
+  };
+}
+
+function serializeEvent(id, d) {
+  return {
+    id,
+    itemId: d.itemId || '',
+    eventType: d.eventType || 'note',
+    title: d.title || '',
+    summary: d.summary || '',
+    healthStatus: d.healthStatus || '',
+    bullets: Array.isArray(d.bullets) ? d.bullets.map((b) => String(b)) : [],
+    warning: d.warning || '',
+    thumbnailBase64: d.thumbnailBase64 || '',
+    actorName: d.actorName || '',
+    createdAtMs: toEpochMs(d.createdAt),
+  };
+}
+
+function buildStructuredTaskInstruction(task, context, schemaHint, language) {
+  const langLine = language ? `Respond in ${language}.` : 'Respond in the same language as the user question (default English).';
+  const contextLine = context && Object.keys(context).length > 0
+    ? `Existing household record context: ${JSON.stringify(context)}`
+    : '';
+
+  if (task === 'identify-plant') {
+    return [
+      'You are an experienced houseplant botanist helping a family register a plant at home.',
+      langLine,
+      'Look at the plant photo and return ONLY a valid JSON object (no markdown fences) with these exact keys:',
+      '{',
+      '  "commonName": "short everyday name (e.g. Monstera Deliciosa)",',
+      '  "scientificName": "Latin binomial name",',
+      '  "suggestedRoom": "one of: Living Room, Kitchen, Bedroom, Bathroom, Balcony, Garden",',
+      '  "lightLevel": "concise light needs (e.g. Bright indirect light)",',
+      '  "wateringIntervalDays": 7,',
+      '  "humidityTip": "short humidity guidance",',
+      '  "petSafety": "Safe for pets or Toxic to cats/dogs (be specific)",',
+      '  "careSummary": "2-3 practical sentences covering watering, soil, and placement",',
+      '  "spokenText": "friendly 1-2 sentence read-aloud care intro"',
+      '}',
+      'wateringIntervalDays must be an integer between 1 and 60.',
+    ].join('\n');
+  }
+
+  if (task === 'diagnose-plant') {
+    return [
+      'You are a careful houseplant doctor diagnosing a plant photo for a family home.',
+      contextLine,
+      langLine,
+      'Compare what you see in the photo against the plant species, room, watering schedule, and recent history above.',
+      'Return ONLY a valid JSON object (no markdown fences) with these exact keys:',
+      '{',
+      '  "healthStatus": "healthy" | "needs_attention" | "critical",',
+      '  "headline": "short clear diagnosis title",',
+      '  "likelyCause": "plain-language explanation of why this is likely happening",',
+      '  "confidence": "High" | "Medium" | "Low",',
+      '  "immediateActions": ["concrete step 1", "concrete step 2"],',
+      '  "whatToAvoid": ["common mistake to avoid"],',
+      '  "followUpDays": 3,',
+      '  "warning": "optional pest/mold/pet caution or empty string",',
+      '  "spokenText": "calm 1-3 sentence read-aloud summary"',
+      '}',
+    ].filter(Boolean).join('\n');
+  }
+
+  return [
+    'You are a helpful structured family app assistant.',
+    contextLine,
+    langLine,
+    schemaHint ? `Return ONLY a valid JSON object matching this schema: ${schemaHint}` : 'Return ONLY a valid JSON object with keys: headline, summary, bullets (array), warning, spokenText.',
+  ].filter(Boolean).join('\n');
+}
+
+function parseJsonObjectLoose(rawText) {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const cleaned = rawText.trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  try {
+    const obj = JSON.parse(cleaned);
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+async function callStructuredJsonModel({ route, instruction, userPrompt, imageBase64, mimeType, task }) {
+  const startedAt = Date.now();
+  const provider = route.provider || 'demo';
+  const requestedModel = String(route.modelId || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim() || DEFAULT_GEMINI_MODEL;
+  const maxTokens = Math.max(400, Number(route.maxTokens || 1000));
+  const temperature = typeof route.temperature === 'number' ? route.temperature : 0.3;
+  const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Please analyze this photo.' : 'Please respond.');
+
+  const demoData = () => {
+    if (task === 'identify-plant') {
+      return {
+        commonName: 'Sample Houseplant',
+        scientificName: 'Epipremnum aureum',
+        suggestedRoom: 'Living Room',
+        lightLevel: 'Bright indirect light',
+        wateringIntervalDays: 7,
+        humidityTip: 'Average home humidity is fine.',
+        petSafety: 'Check pet safety once live AI is connected.',
+        careSummary: 'Demo mode: mount an AI API key to identify real plants automatically.',
+        spokenText: 'Demo mode is active. You can edit the details and save your plant.',
+      };
+    }
+    if (task === 'diagnose-plant') {
+      return {
+        healthStatus: 'needs_attention',
+        headline: 'Demo health check',
+        likelyCause: 'No live AI key configured on the gateway.',
+        confidence: 'Low',
+        immediateActions: ['Check top 2 cm of soil before watering', 'Move out of harsh direct sun'],
+        whatToAvoid: ['Overwatering soggy soil'],
+        followUpDays: 3,
+        warning: '',
+        spokenText: 'Demo mode health check saved to your plant timeline.',
+      };
+    }
+    return { headline: 'Demo Response', summary: promptText, bullets: [], warning: '', spokenText: 'Demo mode active.' };
+  };
+
+  try {
+    if (provider === 'gemini') {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        const d = demoData();
+        return { data: d, spokenText: d.spokenText || '', meta: { provider: 'demo', modelId: 'demo', modelAlias: route.alias, latencyMs: Date.now() - startedAt, demo: true }, status: 'fallback', providerUsed: 'demo' };
+      }
+      const parts = [{ text: promptText }];
+      if (imageBase64) {
+        parts.push({ inlineData: { mimeType: mimeType || 'image/jpeg', data: imageBase64 } });
+      }
+      const candidates = [...new Set([requestedModel, ...FALLBACK_GEMINI_MODELS])];
+      let lastErr = null;
+      for (let i = 0; i < candidates.length; i += 1) {
+        const candidate = candidates[i];
+        const hasNext = i < candidates.length - 1;
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: instruction }] },
+                contents: [{ role: 'user', parts }],
+                generationConfig: { temperature, maxOutputTokens: maxTokens, responseMimeType: 'application/json' },
+              }),
+              signal: AbortSignal.timeout(25000),
+            }
+          );
+          if (!res.ok) {
+            const errBody = await res.text().catch(() => '');
+            lastErr = new Error(`Gemini HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+            if ((res.status === 404 || res.status === 429 || res.status === 500 || res.status === 503) && hasNext) {
+              continue;
+            }
+            throw lastErr;
+          }
+          const jsonBody = await res.json();
+          const rawText = jsonBody?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+          const parsed = parseJsonObjectLoose(rawText) || { headline: 'Response', summary: rawText.slice(0, 800), spokenText: rawText.slice(0, 400) };
+          return {
+            data: parsed,
+            spokenText: String(parsed.spokenText || parsed.careSummary || parsed.likelyCause || parsed.summary || '').slice(0, 800),
+            meta: { provider: 'gemini', modelId: candidate, modelAlias: route.alias, latencyMs: Date.now() - startedAt, demo: false },
+            status: 'ok',
+            providerUsed: 'gemini',
+          };
+        } catch (err) {
+          lastErr = err;
+          if (hasNext && (err.name === 'TimeoutError' || err.name === 'AbortError')) continue;
+          if (!hasNext) throw err;
+          throw err;
+        }
+      }
+      throw lastErr || new Error('Gemini structured call failed.');
+    }
+
+    const fallback = demoData();
+    return {
+      data: fallback,
+      spokenText: fallback.spokenText || '',
+      meta: { provider: 'demo', modelId: requestedModel, modelAlias: route.alias, latencyMs: Date.now() - startedAt, demo: true },
+      status: 'fallback',
+      providerUsed: 'demo',
+    };
+  } catch (err) {
+    console.error('Structured AI error:', err.message);
+    return {
+      error: err.message,
+      status: 'error',
+      providerUsed: provider,
+    };
+  }
+}
+
+app.post('/v1/ai/structured', requireDevice, async (req, res) => {
+  const appSlug = String(req.body?.appSlug || 'plant-care').slice(0, 60);
+  const task = String(req.body?.task || '').slice(0, 60);
+  const prompt = String(req.body?.prompt || '').slice(0, 2000);
+  const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+  const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'image/jpeg';
+  const context = sanitizeStringMap(req.body?.context, 20, 600);
+  const schemaHint = String(req.body?.schemaHint || '').slice(0, 1200);
+  const language = String(req.body?.language || '').slice(0, 32);
+
+  if (!prompt && !imageBase64) {
+    return res.status(400).json({ error: 'Attach a photo or enter a question first.' });
+  }
+
+  const { route } = await resolveAppAndRoute(req.db, req.device.ownerId, appSlug, 'vision-default');
+  const instruction = buildStructuredTaskInstruction(task, context, schemaHint, language);
+  const startedAt = Date.now();
+  const result = await callStructuredJsonModel({
+    route,
+    instruction,
+    userPrompt: prompt,
+    imageBase64: imageBase64 || null,
+    mimeType,
+    task,
+  });
+
+  await logUsage(req.db, {
+    deviceId: req.device.deviceId,
+    deviceLabel: req.device.label,
+    ownerId: req.device.ownerId,
+    appSlug,
+    endpoint: `structured:${task || 'custom'}`.slice(0, 40),
+    route,
+    providerUsed: result.providerUsed,
+    latencyMs: Date.now() - startedAt,
+    status: result.status,
+  });
+
+  if (result.error) {
+    return res.status(502).json({ error: `AI error: ${result.error}` });
+  }
+  res.json({ data: result.data, spokenText: result.spokenText, meta: result.meta });
+});
+
+app.get('/v1/apps/:slug/items', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  if (!isValidAppSlug(slug)) return res.status(400).json({ error: 'Invalid app slug.' });
+  try {
+    const snap = await req.db
+      .collection('app_items')
+      .where('ownerId', '==', req.device.ownerId)
+      .get();
+
+    const items = snap.docs
+      .filter((doc) => doc.data().appSlug === slug)
+      .map((doc) => serializeItem(doc.id, doc.data()))
+      .sort((a, b) => {
+        if (a.nextDueAtMs && b.nextDueAtMs) return a.nextDueAtMs - b.nextDueAtMs;
+        if (a.nextDueAtMs) return -1;
+        if (b.nextDueAtMs) return 1;
+        return a.title.localeCompare(b.title);
+      });
+
+    res.json({ items });
+  } catch (err) {
+    console.error('List items error:', err.message);
+    res.status(500).json({ error: 'Could not load household items.' });
+  }
+});
+
+app.post('/v1/apps/:slug/items', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  if (!isValidAppSlug(slug)) return res.status(400).json({ error: 'Invalid app slug.' });
+
+  const title = String(req.body?.title || '').trim().slice(0, 120);
+  if (!title) return res.status(400).json({ error: 'Title is required.' });
+
+  const kind = String(req.body?.kind || 'item').trim().slice(0, 40);
+  const subtitle = String(req.body?.subtitle || '').trim().slice(0, 160);
+  const groupName = String(req.body?.groupName || '').trim().slice(0, 80);
+  const status = String(req.body?.status || 'healthy').trim().slice(0, 32);
+  const thumbnailBase64 = typeof req.body?.thumbnailBase64 === 'string'
+    ? req.body.thumbnailBase64.slice(0, 65000)
+    : '';
+  const scheduleIntervalDays = Math.max(0, Math.min(365, Math.round(Number(req.body?.scheduleIntervalDays || 0))));
+  const data = sanitizeStringMap(req.body?.data, 20, 1200);
+  const nowMs = Date.now();
+  const nextDue = scheduleIntervalDays > 0
+    ? Timestamp.fromMillis(nowMs + scheduleIntervalDays * 86400000)
+    : null;
+
+  try {
+    const itemRef = req.db.collection('app_items').doc();
+    const itemPayload = {
+      ownerId: req.device.ownerId,
+      appSlug: slug,
+      kind,
+      title,
+      subtitle,
+      groupName,
+      status,
+      thumbnailBase64,
+      scheduleIntervalDays,
+      lastActionAt: Timestamp.fromMillis(nowMs),
+      nextDueAt: nextDue,
+      lastActionBy: req.device.memberName,
+      data,
+      createdBy: req.device.memberName,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+
+    const eventRef = req.db.collection('app_events').doc();
+    const eventPayload = {
+      ownerId: req.device.ownerId,
+      appSlug: slug,
+      itemId: itemRef.id,
+      eventType: 'registered',
+      title: 'Added to house',
+      summary: subtitle ? `Registered ${title} (${subtitle}).` : `Registered ${title}.`,
+      healthStatus: status,
+      bullets: [],
+      warning: '',
+      thumbnailBase64,
+      actorName: req.device.memberName,
+      createdAt: FieldValue.serverTimestamp(),
+    };
+
+    const batch = req.db.batch();
+    batch.set(itemRef, itemPayload);
+    batch.set(eventRef, eventPayload);
+    await batch.commit();
+
+    const saved = await itemRef.get();
+    res.status(201).json({ item: serializeItem(saved.id, saved.data()) });
+  } catch (err) {
+    console.error('Create item error:', err.message);
+    res.status(500).json({ error: 'Could not save household item.' });
+  }
+});
+
+app.patch('/v1/apps/:slug/items/:id', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  const itemId = String(req.params.id || '').trim();
+  if (!isValidAppSlug(slug) || !itemId) return res.status(400).json({ error: 'Invalid request.' });
+
+  try {
+    const ref = req.db.collection('app_items').doc(itemId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data().ownerId !== req.device.ownerId || snap.data().appSlug !== slug) {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+
+    const current = snap.data();
+    const updates = { updatedAt: FieldValue.serverTimestamp() };
+    if (typeof req.body?.title === 'string' && req.body.title.trim()) {
+      updates.title = req.body.title.trim().slice(0, 120);
+    }
+    if (typeof req.body?.subtitle === 'string') {
+      updates.subtitle = req.body.subtitle.trim().slice(0, 160);
+    }
+    if (typeof req.body?.groupName === 'string') {
+      updates.groupName = req.body.groupName.trim().slice(0, 80);
+    }
+    if (typeof req.body?.status === 'string' && req.body.status.trim()) {
+      updates.status = req.body.status.trim().slice(0, 32);
+    }
+    if (typeof req.body?.thumbnailBase64 === 'string') {
+      updates.thumbnailBase64 = req.body.thumbnailBase64.slice(0, 65000);
+    }
+    if (req.body?.data && typeof req.body.data === 'object') {
+      updates.data = sanitizeStringMap(req.body.data, 20, 1200);
+    }
+    if (typeof req.body?.scheduleIntervalDays === 'number' && Number.isFinite(req.body.scheduleIntervalDays)) {
+      const days = Math.max(0, Math.min(365, Math.round(req.body.scheduleIntervalDays)));
+      updates.scheduleIntervalDays = days;
+      if (days > 0) {
+        const baseMs = toEpochMs(current.lastActionAt) || Date.now();
+        updates.nextDueAt = Timestamp.fromMillis(baseMs + days * 86400000);
+      } else {
+        updates.nextDueAt = null;
+      }
+    }
+
+    const batch = req.db.batch();
+    if (req.body?.action === 'water') {
+      const nowMs = Date.now();
+      const intervalDays = updates.scheduleIntervalDays !== undefined
+        ? updates.scheduleIntervalDays
+        : Number(current.scheduleIntervalDays || 7);
+      updates.lastActionAt = Timestamp.fromMillis(nowMs);
+      updates.lastActionBy = req.device.memberName;
+      updates.nextDueAt = intervalDays > 0
+        ? Timestamp.fromMillis(nowMs + intervalDays * 86400000)
+        : null;
+
+      const eventRef = req.db.collection('app_events').doc();
+      batch.set(eventRef, {
+        ownerId: req.device.ownerId,
+        appSlug: slug,
+        itemId,
+        eventType: 'watered',
+        title: 'Watered',
+        summary: `Watered by ${req.device.memberName}. Next check in ${intervalDays} day${intervalDays === 1 ? '' : 's'}.`,
+        healthStatus: '',
+        bullets: [],
+        warning: '',
+        thumbnailBase64: '',
+        actorName: req.device.memberName,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    batch.update(ref, updates);
+    await batch.commit();
+
+    const fresh = await ref.get();
+    res.json({ item: serializeItem(fresh.id, fresh.data()) });
+  } catch (err) {
+    console.error('Update item error:', err.message);
+    res.status(500).json({ error: 'Could not update household item.' });
+  }
+});
+
+app.delete('/v1/apps/:slug/items/:id', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  const itemId = String(req.params.id || '').trim();
+  if (!isValidAppSlug(slug) || !itemId) return res.status(400).json({ error: 'Invalid request.' });
+
+  try {
+    const ref = req.db.collection('app_items').doc(itemId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data().ownerId !== req.device.ownerId || snap.data().appSlug !== slug) {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+
+    const eventsSnap = await req.db
+      .collection('app_events')
+      .where('ownerId', '==', req.device.ownerId)
+      .get();
+
+    const batch = req.db.batch();
+    batch.delete(ref);
+    for (const doc of eventsSnap.docs) {
+      if (doc.data().appSlug === slug && doc.data().itemId === itemId) {
+        batch.delete(doc.ref);
+      }
+    }
+    await batch.commit();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete item error:', err.message);
+    res.status(500).json({ error: 'Could not delete household item.' });
+  }
+});
+
+app.get('/v1/apps/:slug/items/:id/events', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  const itemId = String(req.params.id || '').trim();
+  if (!isValidAppSlug(slug) || !itemId) return res.status(400).json({ error: 'Invalid request.' });
+
+  try {
+    const itemSnap = await req.db.collection('app_items').doc(itemId).get();
+    if (!itemSnap.exists || itemSnap.data().ownerId !== req.device.ownerId || itemSnap.data().appSlug !== slug) {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+
+    const snap = await req.db
+      .collection('app_events')
+      .where('ownerId', '==', req.device.ownerId)
+      .get();
+
+    const events = snap.docs
+      .filter((doc) => doc.data().appSlug === slug && doc.data().itemId === itemId)
+      .map((doc) => serializeEvent(doc.id, doc.data()))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+    res.json({ events });
+  } catch (err) {
+    console.error('List events error:', err.message);
+    res.status(500).json({ error: 'Could not load timeline events.' });
+  }
+});
+
+app.post('/v1/apps/:slug/items/:id/events', requireDevice, async (req, res) => {
+  const slug = req.params.slug;
+  const itemId = String(req.params.id || '').trim();
+  if (!isValidAppSlug(slug) || !itemId) return res.status(400).json({ error: 'Invalid request.' });
+
+  try {
+    const itemRef = req.db.collection('app_items').doc(itemId);
+    const itemSnap = await itemRef.get();
+    if (!itemSnap.exists || itemSnap.data().ownerId !== req.device.ownerId || itemSnap.data().appSlug !== slug) {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+
+    const eventType = String(req.body?.eventType || 'checkup').trim().slice(0, 40);
+    const title = String(req.body?.title || 'Update').trim().slice(0, 160);
+    const summary = String(req.body?.summary || '').trim().slice(0, 1500);
+    const healthStatus = String(req.body?.healthStatus || '').trim().slice(0, 32);
+    const bullets = Array.isArray(req.body?.bullets)
+      ? req.body.bullets.map((b) => String(b).slice(0, 280)).slice(0, 10)
+      : [];
+    const warning = String(req.body?.warning || '').trim().slice(0, 500);
+    const thumbnailBase64 = typeof req.body?.thumbnailBase64 === 'string'
+      ? req.body.thumbnailBase64.slice(0, 65000)
+      : '';
+    const updateThumbnail = req.body?.updateThumbnail === true && thumbnailBase64.length > 0;
+
+    const eventRef = req.db.collection('app_events').doc();
+    const batch = req.db.batch();
+    batch.set(eventRef, {
+      ownerId: req.device.ownerId,
+      appSlug: slug,
+      itemId,
+      eventType,
+      title,
+      summary,
+      healthStatus,
+      bullets,
+      warning,
+      thumbnailBase64,
+      actorName: req.device.memberName,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    const itemUpdates = { updatedAt: FieldValue.serverTimestamp() };
+    let shouldUpdateItem = false;
+    if (healthStatus === 'healthy' || healthStatus === 'needs_attention' || healthStatus === 'critical') {
+      itemUpdates.status = healthStatus;
+      shouldUpdateItem = true;
+    }
+    if (updateThumbnail) {
+      itemUpdates.thumbnailBase64 = thumbnailBase64;
+      shouldUpdateItem = true;
+    }
+    if (shouldUpdateItem) {
+      batch.update(itemRef, itemUpdates);
+    }
+    await batch.commit();
+
+    const saved = await eventRef.get();
+    res.status(201).json({ event: serializeEvent(saved.id, saved.data()) });
+  } catch (err) {
+    console.error('Create event error:', err.message);
+    res.status(500).json({ error: 'Could not save timeline event.' });
+  }
+});
 
 const port = Number(process.env.PORT || 8080);
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';

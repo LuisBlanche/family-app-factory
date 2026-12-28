@@ -1,0 +1,125 @@
+package {{PACKAGE_NAME}}
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.familyfactory.aiclient.CreateItemRequest
+import com.familyfactory.aiclient.HouseholdApiClient
+import com.familyfactory.aiclient.HouseholdItem
+import com.familyfactory.auth.FamilyAuthClient
+import com.familyfactory.designsystem.Base64PhotoImage
+import com.familyfactory.designsystem.FamilyStatusBadge
+import com.familyfactory.designsystem.FamilyTheme
+import com.familyfactory.designsystem.parseHexColor
+import com.familyfactory.designsystem.statusLabelFromKey
+import com.familyfactory.designsystem.statusToneFromKey
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalMaterial3Api::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val authClient = remember { FamilyAuthClient(this) }
+            val credentials = remember { authClient.resolveCredentials() }
+            val api = remember { HouseholdApiClient() }
+            val scope = rememberCoroutineScope()
+
+            FamilyTheme(accentColor = parseHexColor("{{ACCENT_HEX}}")) {
+                if (credentials == null) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
+                            Text("Open Family Hub to pair this phone first.", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                } else {
+                    var items by remember { mutableStateOf<List<HouseholdItem>>(emptyList()) }
+                    var newTitle by remember { mutableStateOf("") }
+
+                    fun refresh() {
+                        scope.launch {
+                            api.listItems(credentials, "{{APP_SLUG}}").onSuccess { items = it }
+                        }
+                    }
+
+                    LaunchedEffect(Unit) { refresh() }
+
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = { Text("{{APP_EMOJI}} {{APP_NAME}}") },
+                                actions = { TextButton(onClick = { refresh() }) { Text("Refresh") } },
+                            )
+                        }
+                    ) { padding ->
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = newTitle,
+                                        onValueChange = { newTitle = it },
+                                        label = { Text("Add new item") },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(onClick = {
+                                        val title = newTitle.trim()
+                                        if (title.isEmpty()) return@Button
+                                        scope.launch {
+                                            api.createItem(credentials, "{{APP_SLUG}}", CreateItemRequest(title = title))
+                                                .onSuccess {
+                                                    newTitle = ""
+                                                    refresh()
+                                                }
+                                        }
+                                    }) { Text("Add") }
+                                }
+                            }
+                            items(items, key = { it.id }) { item ->
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Base64PhotoImage(item.thumbnailBase64, item.title, Modifier.size(64.dp), "{{APP_EMOJI}}")
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                            if (item.subtitle.isNotBlank()) Text(item.subtitle, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        FamilyStatusBadge(statusLabelFromKey(item.status), statusToneFromKey(item.status))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -97,9 +97,11 @@ function cmdCreate(args) {
   const { flags, positional } = parseFlags(args);
   const slug = (positional[0] || '').trim().toLowerCase();
   if (!/^[a-z][a-z0-9-]{1,40}$/.test(slug)) {
-    console.error('Usage: ./tools/factory create <slug> --name "App Name" [--emoji "✨"] [--accent "#0F766E"] [--subtitle "..."] [--prompts "a,b"]');
+    console.error('Usage: ./tools/factory create <slug> --name "App Name" [--template vlm-voice|stateful] [--emoji "✨"] [--accent "#0F766E"] [--subtitle "..."] [--prompts "a,b"]');
     process.exit(1);
   }
+  const templateChoice = flags.template === 'stateful' ? 'stateful-app' : 'vlm-voice';
+  const selectedTemplatesDir = path.join(ROOT, 'templates', templateChoice);
   const appName = flags.name || slug.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const emoji = flags.emoji || '✨';
   const accentHex = flags.accent || '#0F766E';
@@ -128,7 +130,7 @@ function cmdCreate(args) {
     QUICK_PROMPTS_KOTLIN: promptsKotlin,
   };
   const render = (name) => {
-    let text = fs.readFileSync(path.join(TEMPLATES_DIR, name), 'utf8');
+    let text = fs.readFileSync(path.join(selectedTemplatesDir, name), 'utf8');
     for (const [k, v] of Object.entries(vars)) {
       text = text.replaceAll(`{{${k}}}`, v);
     }

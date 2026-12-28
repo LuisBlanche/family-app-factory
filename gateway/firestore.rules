@@ -17,12 +17,19 @@ rules_version = '2';
 //     requestsToday, lastQuotaDate, revoked, ownerId, createdAt, lastSeenAt (Admin SDK writes only)
 //   Collection usage_logs (ID: auto) -> deviceId, deviceLabel, appSlug, endpoint, modelAlias,
 //     provider, latencyMs, status, ownerId, createdAt (Admin SDK writes only)
+//   Collection app_items (ID: auto) -> ownerId, appSlug, kind, title, subtitle, groupName,
+//     status, thumbnailBase64, scheduleIntervalDays, lastActionAt, nextDueAt, lastActionBy,
+//     data, createdBy, createdAt, updatedAt (Admin SDK writes only)
+//   Collection app_events (ID: auto) -> ownerId, appSlug, itemId, eventType, title, summary,
+//     healthStatus, bullets, warning, thumbnailBase64, actorName, createdAt (Admin SDK writes only)
 //
 // Access Matrix:
 //   Collection apps -> get/list: admin owner; create/update/delete: admin owner with schema validation
 //   Collection model_routes -> get/list: admin owner; create/update/delete: admin owner with schema validation
 //   Collection devices -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
 //   Collection usage_logs -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection app_items -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection app_events -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
 //   All other paths -> denied by default
 
 service cloud.firestore {
@@ -152,6 +159,16 @@ service cloud.firestore {
     }
 
     match /usage_logs/{logId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /app_items/{itemId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /app_events/{eventId} {
       allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
       allow create, update, delete: if false;
     }
