@@ -7,8 +7,13 @@ on:
         description: "App slug to build (or 'all')"
         required: false
         default: "all"
+      release_tag:
+        description: "Optional release tag for manual runs (e.g. v1.0.0)"
+        required: false
+        default: ""
   push:
     tags:
+      - "v*"
       - "release-*"
 
 permissions:
@@ -60,16 +65,26 @@ jobs:
           fi
 
       - name: Collect APKs & Generate catalog.json
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
         run: |
           mkdir -p dist
           find android/apps -path "*/build/outputs/apk/release/*.apk" -exec cp {} dist/ \;
-          TAG="${GITHUB_REF_NAME:-release-latest}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
           node tools/factory catalog --repo "${{ github.repository }}" --tag "$TAG" --apk-dir dist
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${GITHUB_REF_NAME:-release-$(date +%Y%m%d-%H%M)}"
-          gh release create "$TAG" dist/* --title "Family Apps $TAG" --notes "Signed family APKs and catalog.json" --latest || \
-            gh release upload "$TAG" dist/* --clobber
+          gh release create "$RELEASE_TAG" dist/* \
+            --title "Family Apps $RELEASE_TAG" \
+            --notes "Signed family APKs and catalog.json" \
+            --latest || gh release upload "$RELEASE_TAG" dist/* --clobber

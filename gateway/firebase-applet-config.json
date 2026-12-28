@@ -1,7 +1,12 @@
 {
-  "projectId": "family-app-factory-2026",
-  "firestoreDatabaseId": "family-factory-db",
-  "apiKey": "PENDING_PROVISIONING",
+  "apiKey": "AIzaSyA5fVxp8GDxhstu691iUT8E3nGqDTmhPic",
+  "appId": "1:147435394968:web:e02c9b95961701b32e7ded",
   "authDomain": "family-app-factory-2026.firebaseapp.com",
-  "appId": "PENDING_PROVISIONING"
+  "measurementId": "G-CV0LYLJD5R",
+  "messagingSenderId": "147435394968",
+  "projectId": "family-app-factory-2026",
+  "projectNumber": "147435394968",
+  "storageBucket": "family-app-factory-2026.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "family-factory-db"
 }
