@@ -1,0 +1,163 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection apps (ID: app slug) -> slug: string (1..60, immutable), name: string (1..80),
+//     description: string (1..500), iconEmoji: string (1..16), accentHex: string (^#[0-9A-Fa-f]{6}$),
+//     deliveryMode: string ('apk'|'applet'), packageName: string (0..120),
+//     latestVersionCode: int (1..1000000), latestVersionName: string (1..32),
+//     apkDownloadUrl: string (0..1024, '' or http/https), apkSha256: string (0..64),
+//     modelAlias: string (1..60), systemPrompt: string (1..4000),
+//     inputModes: list (1..5), quickPrompts: list (0..8),
+//     ownerId: string (1..128, immutable), createdAt: timestamp (immutable), updatedAt: timestamp
+//   Collection model_routes (ID: alias) -> alias: string (1..60, immutable),
+//     provider: string ('gemini'|'openai'|'anthropic'|'demo'), modelId: string (1..120),
+//     maxTokens: int (64..8192), temperature: number (0..2),
+//     ownerId: string (1..128, immutable), createdAt: timestamp (immutable), updatedAt: timestamp
+//   Collection devices (ID: auto) -> label, memberName, tokenHash (sha256 hex), dailyLimit,
+//     requestsToday, lastQuotaDate, revoked, ownerId, createdAt, lastSeenAt (Admin SDK writes only)
+//   Collection usage_logs (ID: auto) -> deviceId, deviceLabel, appSlug, endpoint, modelAlias,
+//     provider, latencyMs, status, ownerId, createdAt (Admin SDK writes only)
+//
+// Access Matrix:
+//   Collection apps -> get/list: admin owner; create/update/delete: admin owner with schema validation
+//   Collection model_routes -> get/list: admin owner; create/update/delete: admin owner with schema validation
+//   Collection devices -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection usage_logs -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   All other paths -> denied by default
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'loulouserr@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string && url.size() <= 1024
+        && (url == '' || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidSha256OrEmpty(hash) {
+      return hash is string && (hash == '' || hash.matches("^[a-f0-9]{64}$"));
+    }
+
+    function isValidHexColor(hex) {
+      return hex is string && hex.matches("^#[0-9A-Fa-f]{6}$");
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 60
+        && slug.matches("^[a-z0-9][a-z0-9-]*$");
+    }
+
+    function isValidApp(data) {
+      return hasRequiredFields([
+          'slug', 'name', 'description', 'iconEmoji', 'accentHex',
+          'deliveryMode', 'packageName', 'latestVersionCode', 'latestVersionName',
+          'apkDownloadUrl', 'apkSha256', 'modelAlias', 'systemPrompt',
+          'inputModes', 'quickPrompts', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'slug', 'name', 'description', 'iconEmoji', 'accentHex',
+          'deliveryMode', 'packageName', 'latestVersionCode', 'latestVersionName',
+          'apkDownloadUrl', 'apkSha256', 'modelAlias', 'systemPrompt',
+          'inputModes', 'quickPrompts', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.slug)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && data.iconEmoji is string && data.iconEmoji.size() >= 1 && data.iconEmoji.size() <= 16
+        && isValidHexColor(data.accentHex)
+        && (data.deliveryMode == 'apk' || data.deliveryMode == 'applet')
+        && data.packageName is string && data.packageName.size() <= 120
+        && (data.packageName == '' || data.packageName.matches("^[a-z][a-z0-9_]*([.][a-z0-9_]+)+$"))
+        && data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 1000000
+        && data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 32
+        && isValidOptionalUrl(data.apkDownloadUrl)
+        && isValidSha256OrEmpty(data.apkSha256)
+        && isValidSlug(data.modelAlias)
+        && data.systemPrompt is string && data.systemPrompt.size() >= 1 && data.systemPrompt.size() <= 4000
+        && data.inputModes is list && data.inputModes.size() >= 1 && data.inputModes.size() <= 5
+        && data.quickPrompts is list && data.quickPrompts.size() <= 8
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModelRoute(data) {
+      return hasRequiredFields([
+          'alias', 'provider', 'modelId', 'maxTokens', 'temperature',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'alias', 'provider', 'modelId', 'maxTokens', 'temperature',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.alias)
+        && (data.provider == 'gemini' || data.provider == 'openai' || data.provider == 'anthropic' || data.provider == 'demo')
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 120
+        && data.maxTokens is int && data.maxTokens >= 64 && data.maxTokens <= 8192
+        && data.temperature is number && data.temperature >= 0 && data.temperature <= 2
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /apps/{appId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.slug == appId
+        && isValidApp(request.resource.data);
+      allow update: if isAdmin()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'slug'])
+        && isValidApp(request.resource.data);
+      allow delete: if isAdmin() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /model_routes/{alias} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.alias == alias
+        && isValidModelRoute(request.resource.data);
+      allow update: if isAdmin()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'alias'])
+        && isValidModelRoute(request.resource.data);
+      allow delete: if isAdmin() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /devices/{deviceId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /usage_logs/{logId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

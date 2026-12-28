@@ -1,0 +1,75 @@
+name: Release Family APKs
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_slug:
+        description: "App slug to build (or 'all')"
+        required: false
+        default: "all"
+  push:
+    tags:
+      - "release-*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Decode Family Signing Keystore
+        env:
+          FAMILY_KEYSTORE_B64: ${{ secrets.FAMILY_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$FAMILY_KEYSTORE_B64" ]; then
+            mkdir -p .secrets
+            echo "$FAMILY_KEYSTORE_B64" | base64 -d > .secrets/family-release.jks
+          else
+            echo "WARNING: FAMILY_KEYSTORE_B64 not set; builds will fall back to debug signing."
+          fi
+
+      - name: Build Signed APKs
+        working-directory: android
+        env:
+          FAMILY_KEYSTORE_PASSWORD: ${{ secrets.FAMILY_KEYSTORE_PASSWORD }}
+          FAMILY_KEY_ALIAS: ${{ secrets.FAMILY_KEY_ALIAS }}
+          FAMILY_KEY_PASSWORD: ${{ secrets.FAMILY_KEY_PASSWORD }}
+        run: |
+          SLUG="${{ github.event.inputs.app_slug || 'all' }}"
+          if [ "$SLUG" = "all" ]; then
+            gradle assembleRelease --no-daemon
+          else
+            gradle ":apps:${SLUG}:assembleRelease" --no-daemon
+          fi
+
+      - name: Collect APKs & Generate catalog.json
+        run: |
+          mkdir -p dist
+          find android/apps -path "*/build/outputs/apk/release/*.apk" -exec cp {} dist/ \;
+          TAG="${GITHUB_REF_NAME:-release-latest}"
+          node tools/factory catalog --repo "${{ github.repository }}" --tag "$TAG" --apk-dir dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME:-release-$(date +%Y%m%d-%H%M)}"
+          gh release create "$TAG" dist/* --title "Family Apps $TAG" --notes "Signed family APKs and catalog.json" --latest || \
+            gh release upload "$TAG" dist/* --clobber

@@ -1,0 +1,12 @@
+.secrets/
+*.jks
+*.keystore
+android/signing.properties
+android/local.properties
+.gradle/
+**/build/
+node_modules/
+dist/
+.env*
+gateway/public/client.js
+.DS_Store

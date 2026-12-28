@@ -1,0 +1,16 @@
+{
+  "name": "family-ai-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "build": "bun build ./src/client.js --outdir=./public --target=browser --minify"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.2.0",
+    "firebase-admin": "^13.0.2",
+    "qrcode": "^1.5.4"
+  }
+}

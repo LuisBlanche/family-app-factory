@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "FamilyApp": {
+      "title": "FamilyApp",
+      "description": "A standalone Android APK or zero-install instant applet published in the Family App Factory catalog.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "Immutable URL-safe identifier.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name shown on family phones.",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Short explanation of what the app helps with.",
+          "maxLength": 500
+        },
+        "iconEmoji": {
+          "type": "string",
+          "description": "Emoji badge for catalog cards.",
+          "maxLength": 16
+        },
+        "accentHex": {
+          "type": "string",
+          "description": "Hex accent color used by the app theme.",
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "deliveryMode": {
+          "type": "string",
+          "description": "Either 'apk' for standalone installable apps or 'applet' for instant Hub applets.",
+          "maxLength": 16
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Android applicationId for APK apps (empty for instant applets).",
+          "maxLength": 120
+        },
+        "latestVersionCode": {
+          "type": "integer",
+          "description": "Monotonic version code for update detection."
+        },
+        "latestVersionName": {
+          "type": "string",
+          "description": "Human-readable version string.",
+          "maxLength": 32
+        },
+        "apkDownloadUrl": {
+          "type": "string",
+          "description": "HTTPS download URL for signed APK releases (empty for instant applets).",
+          "maxLength": 1024
+        },
+        "apkSha256": {
+          "type": "string",
+          "description": "Optional lowercase SHA-256 hex digest for APK integrity verification.",
+          "maxLength": 64
+        },
+        "modelAlias": {
+          "type": "string",
+          "description": "Alias in model_routes used to answer requests.",
+          "maxLength": 60
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "Instruction prompt sent to the selected AI model.",
+          "maxLength": 4000
+        },
+        "inputModes": {
+          "type": "array",
+          "description": "Enabled input modalities (camera, gallery, voice, text).",
+          "maxItems": 5
+        },
+        "quickPrompts": {
+          "type": "array",
+          "description": "One-tap suggestion chips shown in the app.",
+          "maxItems": 8
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the factory admin who owns this catalog entry.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "description",
+        "iconEmoji",
+        "accentHex",
+        "deliveryMode",
+        "packageName",
+        "latestVersionCode",
+        "latestVersionName",
+        "apkDownloadUrl",
+        "apkSha256",
+        "modelAlias",
+        "systemPrompt",
+        "inputModes",
+        "quickPrompts",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ModelRoute": {
+      "title": "ModelRoute",
+      "description": "Centralized AI model routing entry allowing instant model swaps without rebuilding APKs.",
+      "type": "object",
+      "properties": {
+        "alias": {
+          "type": "string",
+          "description": "Immutable alias matching document ID.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "provider": {
+          "type": "string",
+          "description": "One of gemini, openai, anthropic, or demo.",
+          "maxLength": 24
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Upstream model identifier.",
+          "maxLength": 120
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Maximum completion tokens."
+        },
+        "temperature": {
+          "type": "number",
+          "description": "Sampling temperature (0 to 2)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the factory admin.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when last updated."
+        }
+      },
+      "required": [
+        "alias",
+        "provider",
+        "modelId",
+        "maxTokens",
+        "temperature",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FamilyDevice": {
+      "title": "FamilyDevice",
+      "description": "Paired family Android phone managed exclusively server-side via Admin SDK.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Friendly phone name (e.g., Mom's Pixel 8).",
+          "maxLength": 80
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Family member name shown inside Family Hub.",
+          "maxLength": 80
+        },
+        "tokenHash": {
+          "type": "string",
+          "description": "SHA-256 hex hash of the device bearer token (raw token never stored).",
+          "maxLength": 64
+        },
+        "dailyLimit": {
+          "type": "integer",
+          "description": "Maximum AI requests allowed per UTC day."
+        },
+        "requestsToday": {
+          "type": "integer",
+          "description": "Requests counted for lastQuotaDate."
+        },
+        "lastQuotaDate": {
+          "type": "string",
+          "description": "UTC date string YYYY-MM-DD.",
+          "maxLength": 10
+        },
+        "revoked": {
+          "type": "boolean",
+          "description": "Whether the device token has been revoked."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the factory admin.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when created."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last API call."
+        }
+      },
+      "required": [
+        "label",
+        "memberName",
+        "tokenHash",
+        "dailyLimit",
+        "requestsToday",
+        "lastQuotaDate",
+        "revoked",
+        "ownerId",
+        "createdAt",
+        "lastSeenAt"
+      ]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Metadata-only AI request audit log written server-side (never stores raw photos).",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Paired device document ID or 'admin-test'.",
+          "maxLength": 128
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Device label at request time.",
+          "maxLength": 80
+        },
+        "appSlug": {
+          "type": "string",
+          "description": "Slug of the app or applet called.",
+          "maxLength": 60
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "Gateway endpoint called (vision, voice, chat, admin-test).",
+          "maxLength": 40
+        },
+        "modelAlias": {
+          "type": "string",
+          "description": "Resolved model alias.",
+          "maxLength": 60
+        },
+        "provider": {
+          "type": "string",
+          "description": "Provider used (gemini, openai, anthropic, demo).",
+          "maxLength": 40
+        },
+        "latencyMs": {
+          "type": "integer",
+          "description": "Request latency in milliseconds."
+        },
+        "status": {
+          "type": "string",
+          "description": "Request outcome status (ok, error, fallback).",
+          "maxLength": 32
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the factory admin.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of the request."
+        }
+      },
+      "required": [
+        "deviceId",
+        "deviceLabel",
+        "appSlug",
+        "endpoint",
+        "modelAlias",
+        "provider",
+        "latencyMs",
+        "status",
+        "ownerId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": "FamilyApp",
+      "description": "Catalog of standalone Android APKs and zero-install instant applets."
+    },
+    "/model_routes/{alias}": {
+      "schema": "ModelRoute",
+      "description": "Model routing configs keyed by alias."
+    },
+    "/devices/{deviceId}": {
+      "schema": "FamilyDevice",
+      "description": "Paired family phones with hashed device tokens and daily quotas."
+    },
+    "/usage_logs/{logId}": {
+      "schema": "UsageLog",
+      "description": "Server-written metadata logs of family AI requests."
+    }
+  }
+}

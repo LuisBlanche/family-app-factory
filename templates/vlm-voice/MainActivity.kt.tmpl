@@ -1,0 +1,102 @@
+package {{PACKAGE_NAME}}
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.familyfactory.aiclient.FamilyGatewayClient
+import com.familyfactory.aiclient.ImageCompressor
+import com.familyfactory.auth.FamilyAuthClient
+import com.familyfactory.designsystem.FamilyTheme
+import com.familyfactory.designsystem.SnapAndAskScreen
+import com.familyfactory.designsystem.parseHexColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val sharedImageUri = extractSharedImage(intent)
+
+        setContent {
+            val authClient = remember { FamilyAuthClient(this) }
+            val gateway = remember { FamilyGatewayClient() }
+            val credentials = remember { authClient.resolveCredentials() }
+
+            FamilyTheme(accentColor = parseHexColor("{{ACCENT_HEX}}")) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    if (credentials == null) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text("Pair via Family Hub", style = MaterialTheme.typography.headlineSmall)
+                                    Text("Open Family Hub and scan your pairing QR code once to activate {{APP_NAME}}.")
+                                    Button(
+                                        onClick = {
+                                            packageManager.getLaunchIntentForPackage("com.familyfactory.hub")
+                                                ?.let { startActivity(it) }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Open Family Hub")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        SnapAndAskScreen(
+                            appTitle = "{{APP_EMOJI}} {{APP_NAME}}",
+                            subtitle = "{{APP_SUBTITLE}}",
+                            quickPrompts = listOf({{QUICK_PROMPTS_KOTLIN}}),
+                            initialImageUri = sharedImageUri,
+                            onSubmit = { prompt, uri ->
+                                val imgBase64 = if (uri != null) {
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { ImageCompressor.compressUriToBase64Jpeg(this@MainActivity, uri) }.getOrNull()
+                                    }
+                                } else null
+
+                                if (!imgBase64.isNullOrBlank()) {
+                                    gateway.askVision(credentials, "{{APP_SLUG}}", prompt, imgBase64)
+                                } else {
+                                    gateway.askVoice(credentials, "{{APP_SLUG}}", prompt)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun extractSharedImage(intent: Intent?): Uri? {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("image/") != true) return null
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+    }
+}

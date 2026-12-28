@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(__filename), '..');
+const SECRETS_DIR = path.join(ROOT, '.secrets');
+const KEYSTORE_PATH = path.join(SECRETS_DIR, 'family-release.jks');
+const SIGNING_PROPS_PATH = path.join(ROOT, 'android', 'signing.properties');
+const SETTINGS_GRADLE_PATH = path.join(ROOT, 'android', 'settings.gradle.kts');
+const TEMPLATES_DIR = path.join(ROOT, 'templates', 'vlm-voice');
+
+function parseFlags(args) {
+  const flags = {};
+  const positional = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a.startsWith('--')) {
+      const key = a.slice(2);
+      const next = args[i + 1];
+      if (next && !next.startsWith('--')) {
+        flags[key] = next;
+        i += 1;
+      } else {
+        flags[key] = 'true';
+      }
+    } else {
+      positional.push(a);
+    }
+  }
+  return { flags, positional };
+}
+
+function cmdInitKeystore() {
+  fs.mkdirSync(SECRETS_DIR, { recursive: true });
+  const keyAlias = 'familykey';
+  let password = '';
+
+  if (fs.existsSync(SIGNING_PROPS_PATH)) {
+    const existing = fs.readFileSync(SIGNING_PROPS_PATH, 'utf8');
+    const match = existing.match(/^storePassword=(.+)$/m);
+    if (match) password = match[1].trim();
+  }
+
+  if (!fs.existsSync(KEYSTORE_PATH)) {
+    password = password || crypto.randomBytes(18).toString('base64url');
+    execFileSync(
+      'keytool',
+      [
+        '-genkeypair',
+        '-v',
+        '-keystore', KEYSTORE_PATH,
+        '-alias', keyAlias,
+        '-keyalg', 'RSA',
+        '-keysize', '2048',
+        '-validity', '10000',
+        '-storepass', password,
+        '-keypass', password,
+        '-dname', 'CN=Family App Factory, OU=Family, O=Home, L=Home, ST=Home, C=US',
+      ],
+      { stdio: 'inherit' }
+    );
+    fs.writeFileSync(
+      SIGNING_PROPS_PATH,
+      [
+        'storeFile=../.secrets/family-release.jks',
+        `storePassword=${password}`,
+        `keyAlias=${keyAlias}`,
+        `keyPassword=${password}`,
+        '',
+      ].join('\n'),
+      { mode: 0o600 }
+    );
+    console.log(`\nCreated Family Signing Key at ${KEYSTORE_PATH}`);
+  } else {
+    console.log(`Family Signing Key already exists at ${KEYSTORE_PATH}`);
+  }
+
+  const listOut = execFileSync(
+    'keytool',
+    ['-list', '-v', '-keystore', KEYSTORE_PATH, '-alias', keyAlias, '-storepass', password],
+    { encoding: 'utf8' }
+  );
+  const shaMatch = listOut.match(/SHA256:\s*([A-F0-9:]+)/i);
+  const sha256 = shaMatch ? shaMatch[1] : '(unknown)';
+  console.log(`\nFamily Key SHA-256 Fingerprint:\n  ${sha256}`);
+  console.log('\nKeep .secrets/family-release.jks and android/signing.properties backed up safely (they are gitignored).');
+  console.log('For GitHub Actions secrets, set:');
+  console.log('  FAMILY_KEYSTORE_B64  = $(base64 -w0 .secrets/family-release.jks)');
+  console.log('  FAMILY_KEYSTORE_PASSWORD / FAMILY_KEY_PASSWORD / FAMILY_KEY_ALIAS');
+}
+
+function cmdCreate(args) {
+  const { flags, positional } = parseFlags(args);
+  const slug = (positional[0] || '').trim().toLowerCase();
+  if (!/^[a-z][a-z0-9-]{1,40}$/.test(slug)) {
+    console.error('Usage: ./tools/factory create <slug> --name "App Name" [--emoji "✨"] [--accent "#0F766E"] [--subtitle "..."] [--prompts "a,b"]');
+    process.exit(1);
+  }
+  const appName = flags.name || slug.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const emoji = flags.emoji || '✨';
+  const accentHex = flags.accent || '#0F766E';
+  const subtitle = flags.subtitle || 'Snap a photo or ask out loud';
+  const pkgSuffix = slug.replaceAll('-', '');
+  const packageName = `com.familyfactory.${pkgSuffix}`;
+  const prompts = (flags.prompts || 'Explain simply,Summarize,Step-by-step help')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const promptsKotlin = prompts.map((p) => `"${p.replaceAll('"', '\\"')}"`).join(', ');
+
+  const appDir = path.join(ROOT, 'android', 'apps', slug);
+  if (fs.existsSync(appDir)) {
+    console.error(`App already exists: ${appDir}`);
+    process.exit(1);
+  }
+
+  const vars = {
+    APP_SLUG: slug,
+    APP_NAME: appName,
+    APP_EMOJI: emoji,
+    APP_SUBTITLE: subtitle,
+    ACCENT_HEX: accentHex,
+    PACKAGE_NAME: packageName,
+    QUICK_PROMPTS_KOTLIN: promptsKotlin,
+  };
+  const render = (name) => {
+    let text = fs.readFileSync(path.join(TEMPLATES_DIR, name), 'utf8');
+    for (const [k, v] of Object.entries(vars)) {
+      text = text.replaceAll(`{{${k}}}`, v);
+    }
+    return text;
+  };
+
+  const javaDir = path.join(appDir, 'src', 'main', 'java', ...packageName.split('.'));
+  const xmlDir = path.join(appDir, 'src', 'main', 'res', 'xml');
+  const drawableDir = path.join(appDir, 'src', 'main', 'res', 'drawable');
+  fs.mkdirSync(javaDir, { recursive: true });
+  fs.mkdirSync(xmlDir, { recursive: true });
+  fs.mkdirSync(drawableDir, { recursive: true });
+
+  fs.writeFileSync(path.join(appDir, 'build.gradle.kts'), render('build.gradle.kts.tmpl'));
+  fs.writeFileSync(path.join(appDir, 'src', 'main', 'AndroidManifest.xml'), render('AndroidManifest.xml.tmpl'));
+  fs.writeFileSync(path.join(javaDir, 'MainActivity.kt'), render('MainActivity.kt.tmpl'));
+  fs.writeFileSync(path.join(xmlDir, 'file_paths.xml'), render('file_paths.xml.tmpl'));
+  fs.writeFileSync(path.join(drawableDir, 'ic_app_icon.xml'), render('ic_app_icon.xml.tmpl'));
+
+  const settings = fs.readFileSync(SETTINGS_GRADLE_PATH, 'utf8');
+  const includeLine = `include(":apps:${slug}")`;
+  if (!settings.includes(includeLine)) {
+    fs.writeFileSync(SETTINGS_GRADLE_PATH, `${settings.trimEnd()}\n${includeLine}\n`);
+  }
+
+  console.log(`Created ${appName} (${packageName}) at android/apps/${slug}`);
+  console.log(`Build locally with: gradle :apps:${slug}:assembleRelease --no-daemon (from android/)`);
+}
+
+function cmdCatalog(args) {
+  const { flags } = parseFlags(args);
+  const repo = flags.repo || 'owner/repo';
+  const tag = flags.tag || 'release-latest';
+  const apkDir = path.resolve(flags['apk-dir'] || path.join(ROOT, 'dist'));
+  const outPath = path.resolve(flags.out || path.join(apkDir, 'catalog.json'));
+
+  const files = fs.existsSync(apkDir)
+    ? fs.readdirSync(apkDir).filter((f) => f.endsWith('.apk')).sort()
+    : [];
+
+  const entries = files.map((file) => {
+    const full = path.join(apkDir, file);
+    const buf = fs.readFileSync(full);
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    const slug = file.replace(/-release\.apk$/, '').replace(/\.apk$/, '');
+    return {
+      slug,
+      fileName: file,
+      sha256,
+      sizeBytes: buf.length,
+      downloadUrl: `https://github.com/${repo}/releases/download/${tag}/${file}`,
+    };
+  });
+
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    tag,
+    repo,
+    apks: entries,
+  };
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`);
+  console.log(`Wrote ${outPath} (${entries.length} APK entries)`);
+}
+
+const [, , command, ...rest] = process.argv;
+if (command === 'init-keystore') {
+  cmdInitKeystore();
+} else if (command === 'create') {
+  cmdCreate(rest);
+} else if (command === 'catalog') {
+  cmdCatalog(rest);
+} else {
+  console.log('Family App Factory CLI');
+  console.log('Commands:');
+  console.log('  ./tools/factory init-keystore');
+  console.log('  ./tools/factory create <slug> --name "App Name" [--emoji "✨"] [--accent "#0F766E"] [--prompts "a,b"]');
+  console.log('  ./tools/factory catalog --repo owner/repo --tag release-v1 --apk-dir dist');
+  process.exit(command ? 1 : 0);
+}
