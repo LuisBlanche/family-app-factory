@@ -13,6 +13,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const ADMIN_EMAIL = 'loulouserr@gmail.com';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
+const FALLBACK_GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
+const RETIRED_GEMINI_MODELS = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+]);
 const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 const DATABASE_ID = firebaseConfig.firestoreDatabaseId || 'family-factory-db';
@@ -141,7 +149,7 @@ async function callAiProvider({ route, systemPrompt, userPrompt, imageBase64, mi
   const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Please analyze this photo and explain it simply.' : 'Hello, how can you help?');
 
   const provider = route.provider || 'demo';
-  const modelId = route.modelId || 'gemini-2.5-flash';
+  const modelId = String(route.modelId || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim() || DEFAULT_GEMINI_MODEL;
   const maxTokens = Number(route.maxTokens || 800);
   const temperature = typeof route.temperature === 'number' ? route.temperature : 0.4;
 
@@ -173,32 +181,59 @@ async function callAiProvider({ route, systemPrompt, userPrompt, imageBase64, mi
         });
       }
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: instruction }] },
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature,
-              maxOutputTokens: maxTokens,
-              responseMimeType: 'application/json',
-            },
-          }),
-          signal: AbortSignal.timeout(40000),
-        }
-      );
+      const candidates = [...new Set([modelId, ...FALLBACK_GEMINI_MODELS])];
+      let lastErr = null;
+      for (let i = 0; i < candidates.length; i += 1) {
+        const candidate = candidates[i];
+        const hasNext = i < candidates.length - 1;
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: instruction }] },
+                contents: [{ role: 'user', parts }],
+                generationConfig: {
+                  temperature,
+                  maxOutputTokens: maxTokens,
+                  responseMimeType: 'application/json',
+                },
+              }),
+              signal: AbortSignal.timeout(20000),
+            }
+          );
 
-      if (!res.ok) {
-        const errBody = await res.text().catch(() => '');
-        throw new Error(`Gemini HTTP ${res.status}: ${errBody.slice(0, 240)}`);
+          if (!res.ok) {
+            const errBody = await res.text().catch(() => '');
+            const retryable = res.status === 404 || res.status === 429 || res.status === 500 || res.status === 503;
+            lastErr = new Error(`Gemini HTTP ${res.status}: ${errBody.slice(0, 240)}`);
+            if (retryable && hasNext) {
+              console.warn(`Gemini model ${candidate} returned HTTP ${res.status}; falling back to ${candidates[i + 1]}`);
+              continue;
+            }
+            throw lastErr;
+          }
+
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+          const meta = { provider: 'gemini', modelId: candidate, modelAlias: route.alias, latencyMs: Date.now() - startedAt, demo: false };
+          return { response: normalizeStructuredResponse(rawText, meta), status: 'ok', providerUsed: 'gemini' };
+        } catch (err) {
+          lastErr = err;
+          if (hasNext && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+            console.warn(`Gemini model ${candidate} timed out; falling back to ${candidates[i + 1]}`);
+            continue;
+          }
+          if (!hasNext) throw err;
+          throw err;
+        }
       }
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-      const meta = { provider: 'gemini', modelId, modelAlias: route.alias, latencyMs: Date.now() - startedAt, demo: false };
-      return { response: normalizeStructuredResponse(rawText, meta), status: 'ok', providerUsed: 'gemini' };
+      throw lastErr || new Error('Gemini request failed.');
     }
 
     if (provider === 'openai') {
@@ -457,7 +492,7 @@ async function resolveAppAndRoute(firestore, ownerId, appSlug, fallbackAlias) {
   let route = {
     alias,
     provider: process.env.GEMINI_API_KEY ? 'gemini' : 'demo',
-    modelId: 'gemini-2.5-flash',
+    modelId: DEFAULT_GEMINI_MODEL,
     maxTokens: 800,
     temperature: 0.4,
   };
@@ -465,6 +500,16 @@ async function resolveAppAndRoute(firestore, ownerId, appSlug, fallbackAlias) {
   const routeSnap = await firestore.collection('model_routes').doc(alias).get();
   if (routeSnap.exists && routeSnap.data().ownerId === ownerId) {
     route = { ...route, ...routeSnap.data() };
+    const normalized = String(route.modelId || '').replace(/^models\//, '').trim();
+    if (route.provider === 'gemini' && RETIRED_GEMINI_MODELS.has(normalized)) {
+      route.modelId = DEFAULT_GEMINI_MODEL;
+      routeSnap.ref
+        .update({
+          modelId: DEFAULT_GEMINI_MODEL,
+          updatedAt: FieldValue.serverTimestamp(),
+        })
+        .catch((e) => console.warn('Auto-heal route warning:', e.message));
+    }
   }
 
   return { appDoc, route };
@@ -612,21 +657,21 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
     {
       alias: 'vision-default',
       provider: 'gemini',
-      modelId: 'gemini-2.5-flash',
+      modelId: DEFAULT_GEMINI_MODEL,
       maxTokens: 900,
       temperature: 0.3,
     },
     {
       alias: 'voice-default',
       provider: 'gemini',
-      modelId: 'gemini-2.5-flash',
+      modelId: DEFAULT_GEMINI_MODEL,
       maxTokens: 600,
       temperature: 0.5,
     },
     {
       alias: 'text-default',
       provider: 'gemini',
-      modelId: 'gemini-2.5-flash',
+      modelId: DEFAULT_GEMINI_MODEL,
       maxTokens: 800,
       temperature: 0.4,
     },
@@ -715,6 +760,16 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
         ...r,
         ownerId,
         createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      createdRoutes += 1;
+    } else if (
+      snap.data().ownerId === ownerId &&
+      snap.data().provider === 'gemini' &&
+      RETIRED_GEMINI_MODELS.has(String(snap.data().modelId || '').replace(/^models\//, '').trim())
+    ) {
+      batch.update(ref, {
+        modelId: DEFAULT_GEMINI_MODEL,
         updatedAt: FieldValue.serverTimestamp(),
       });
       createdRoutes += 1;
