@@ -762,9 +762,9 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
       accentHex: '#15803D',
       deliveryMode: 'apk',
       packageName: 'com.familyfactory.plantcare',
-      latestVersionCode: 2,
-      latestVersionName: '1.2.0',
-      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.2.0/plant-care-release.apk',
+      latestVersionCode: 3,
+      latestVersionName: '1.3.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.3.0/plant-care-release.apk',
       apkSha256: '',
       modelAlias: 'vision-default',
       systemPrompt: 'Tu es un botaniste bienveillant spécialiste des plantes d’intérieur. Réponds toujours en français clair et pratique.',
@@ -1099,7 +1099,124 @@ function serializeEvent(id, d) {
   };
 }
 
-function buildStructuredTaskInstruction(task, context, schemaHint, language) {
+function mapLanguageToPlantNetCode(language) {
+  const normalized = String(language || '').trim().toLowerCase();
+  if (!normalized || normalized === 'fr' || normalized === 'french' || normalized === 'français' || normalized === 'francais') return 'fr';
+  if (normalized === 'en' || normalized === 'english' || normalized === 'anglais') return 'en';
+  if (normalized === 'es' || normalized === 'spanish' || normalized === 'espagnol') return 'es';
+  return 'fr';
+}
+
+async function callPlantNetIdentify({ imageBase64, mimeType, language }) {
+  const apiKey = process.env.PLANTNET_API_KEY;
+  if (!apiKey || !imageBase64) {
+    return { found: false, topMatch: null, candidates: [], reason: 'unconfigured' };
+  }
+  try {
+    const langCode = mapLanguageToPlantNetCode(language);
+    const safeMime = typeof mimeType === 'string' && mimeType.toLowerCase().includes('png') ? 'image/png' : 'image/jpeg';
+    const filename = safeMime === 'image/png' ? 'plant.png' : 'plant.jpg';
+    const buf = Buffer.from(imageBase64, 'base64');
+    const form = new FormData();
+    form.append('images', new Blob([buf], { type: safeMime }), filename);
+
+    const url = `https://my-api.plantnet.org/v2/identify/all?api-key=${encodeURIComponent(apiKey)}&lang=${encodeURIComponent(langCode)}&nb-results=5`;
+    const res = await fetch(url, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (res.status === 404) {
+      return { found: false, topMatch: null, candidates: [], reason: 'not_found' };
+    }
+    if (!res.ok) {
+      console.error(`Pl@ntNet identify HTTP ${res.status}`);
+      return { found: false, topMatch: null, candidates: [], reason: 'http_error' };
+    }
+
+    const body = await res.json();
+    const rawResults = Array.isArray(body?.results) ? body.results.slice(0, 5) : [];
+    const candidates = rawResults.map((r) => {
+      const sp = r?.species || {};
+      const sci = String(sp.scientificNameWithoutAuthor || sp.scientificName || '').trim();
+      const commonNames = Array.isArray(sp.commonNames) ? sp.commonNames.map((n) => String(n).trim()).filter(Boolean) : [];
+      const score = Number(r?.score || 0);
+      return {
+        commonName: commonNames[0] || sci,
+        scientificName: sci,
+        commonNames,
+        family: String(sp.family?.scientificNameWithoutAuthor || sp.family?.scientificName || '').trim(),
+        score,
+        scorePercent: Math.round(score * 100),
+      };
+    }).filter((c) => c.scientificName);
+
+    return {
+      found: candidates.length > 0,
+      topMatch: candidates[0] || null,
+      candidates,
+      predictedOrgan: String(body?.predictedOrgans?.[0]?.organ || ''),
+      remainingRequests: body?.remainingIdentificationRequests ?? null,
+    };
+  } catch (err) {
+    console.error('Pl@ntNet identify error:', err?.name || 'Error');
+    return { found: false, topMatch: null, candidates: [], reason: 'exception' };
+  }
+}
+
+async function callPlantNetDiseases({ imageBase64, mimeType, language }) {
+  const apiKey = process.env.PLANTNET_API_KEY;
+  if (!apiKey || !imageBase64) {
+    return { found: false, hints: [] };
+  }
+  try {
+    const langCode = mapLanguageToPlantNetCode(language);
+    const safeMime = typeof mimeType === 'string' && mimeType.toLowerCase().includes('png') ? 'image/png' : 'image/jpeg';
+    const filename = safeMime === 'image/png' ? 'plant.png' : 'plant.jpg';
+    const buf = Buffer.from(imageBase64, 'base64');
+    const form = new FormData();
+    form.append('images', new Blob([buf], { type: safeMime }), filename);
+
+    const url = `https://my-api.plantnet.org/v2/diseases/identify?api-key=${encodeURIComponent(apiKey)}&lang=${encodeURIComponent(langCode)}&nb-results=3`;
+    const res = await fetch(url, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (res.status === 404) {
+      return { found: false, hints: [] };
+    }
+    if (!res.ok) {
+      console.error(`Pl@ntNet diseases HTTP ${res.status}`);
+      return { found: false, hints: [] };
+    }
+
+    const body = await res.json();
+    const rawResults = Array.isArray(body?.results) ? body.results : [];
+    const hints = rawResults
+      .filter((r) => Number(r?.score || 0) >= 0.08)
+      .slice(0, 3)
+      .map((r) => {
+        const score = Number(r?.score || 0);
+        return {
+          code: String(r?.name || '').trim(),
+          description: String(r?.description || r?.name || '').trim(),
+          score,
+          scorePercent: Math.round(score * 100),
+        };
+      })
+      .filter((h) => h.description);
+
+    return { found: hints.length > 0, hints };
+  } catch (err) {
+    console.error('Pl@ntNet diseases error:', err?.name || 'Error');
+    return { found: false, hints: [] };
+  }
+}
+
+function buildStructuredTaskInstruction(task, context, schemaHint, language, extras = {}) {
   const normalizedLang = String(language || '').trim().toLowerCase();
   const langLine = !normalizedLang || normalizedLang === 'fr' || normalizedLang === 'french' || normalizedLang === 'français'
     ? 'Réponds toujours en français naturel, clair et bienveillant.'
@@ -1109,8 +1226,21 @@ function buildStructuredTaskInstruction(task, context, schemaHint, language) {
     : '';
 
   if (task === 'identify-plant') {
+    const plantNet = extras.plantNet;
+    let plantNetBlock = '';
+    if (plantNet?.found && plantNet.topMatch) {
+      const list = plantNet.candidates
+        .map((c, idx) => `${idx + 1}. ${c.scientificName} (${c.commonName || 'sans nom commun'}${c.family ? `, famille ${c.family}` : ''}) — confiance Pl@ntNet : ${c.scorePercent} %`)
+        .join('\n');
+      const guidance = plantNet.topMatch.score >= 0.15
+        ? `La confiance Pl@ntNet est bonne. Utilise impérativement "${plantNet.topMatch.scientificName}" comme "scientificName", utilise son nom commun français (ou le nom courant français le plus naturel pour cette espèce exacte si absent) comme "commonName", et rédige des conseils d’entretien précis pour cette espèce.`
+        : 'La confiance Pl@ntNet est faible : traite ces candidats comme des indices à vérifier visuellement sur la photo et corrige si nécessaire.';
+      plantNetBlock = `Résultats botaniques Pl@ntNet :\n${list}\n${guidance}`;
+    }
+
     return [
       'Tu es un botaniste expérimenté spécialiste des plantes d’intérieur qui aide une famille à enregistrer une plante chez elle.',
+      plantNetBlock,
       langLine,
       'Regarde la photo et renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
       '{',
@@ -1125,13 +1255,44 @@ function buildStructuredTaskInstruction(task, context, schemaHint, language) {
       '  "spokenText": "courte phrase chaleureuse de 1 à 2 phrases en français pour la lecture à voix haute"',
       '}',
       'wateringIntervalDays doit être un entier entre 1 et 60.',
-    ].join('\n');
+    ].filter(Boolean).join('\n');
+  }
+
+  if (task === 'plant-care-guide') {
+    const species = context?.species || '';
+    const room = context?.room || '';
+    return [
+      'Tu es un botaniste expérimenté spécialiste des plantes d’intérieur.',
+      species ? `Espèce demandée par la famille : ${species}.` : '',
+      room ? `Pièce actuelle : ${room}.` : '',
+      contextLine,
+      langLine,
+      'Génère une fiche d’entretien complète et exacte spécifiquement adaptée à cette espèce de plante.',
+      'Renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
+      '{',
+      '  "commonName": "nom courant français le plus naturel pour cette espèce",',
+      '  "scientificName": "nom scientifique latin normalisé de l’espèce",',
+      '  "suggestedRoom": "une valeur parmi : Salon, Cuisine, Chambre, Salle de bain, Balcon, Jardin",',
+      '  "lightLevel": "besoin en lumière concis en français (ex: Lumière vive indirecte)",',
+      '  "wateringIntervalDays": 7,',
+      '  "humidityTip": "conseil court sur l’humidité en français",',
+      '  "petSafety": "Sans danger pour les animaux ou Toxique pour les chats/chiens (précise)",',
+      '  "careSummary": "2 à 3 phrases pratiques en français sur l’arrosage, le terreau et l’emplacement",',
+      '  "spokenText": "courte phrase chaleureuse de 1 à 2 phrases en français pour la lecture à voix haute"',
+      '}',
+      'wateringIntervalDays doit être un entier entre 1 et 60.',
+    ].filter(Boolean).join('\n');
   }
 
   if (task === 'diagnose-plant') {
+    const diseaseHints = Array.isArray(extras.diseaseHints) ? extras.diseaseHints : [];
+    const diseaseBlock = diseaseHints.length > 0
+      ? `Indices pathologiques Pl@ntNet (bêta) : ${diseaseHints.map((h) => `${h.description} [${h.code}] (${h.scorePercent} %)`).join(', ')}. Tiens-en compte si les symptômes visibles sur la photo correspondent ; sinon privilégie les causes d'entretien courantes (arrosage, lumière, humidité, substrat).`
+      : '';
     return [
       'Tu es un docteur des plantes attentif qui analyse la photo d’une plante d’intérieur pour une famille.',
       contextLine,
+      diseaseBlock,
       langLine,
       'Compare ce que tu vois sur la photo avec l’espèce, la pièce, la fréquence d’arrosage et l’historique récent ci-dessus.',
       'Renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
@@ -1190,6 +1351,19 @@ async function callStructuredJsonModel({ route, instruction, userPrompt, imageBa
         petSafety: 'Vérifiez la toxicité une fois l’IA en direct activée.',
         careSummary: 'Mode démo : ajoutez une clé API pour identifier vos vraies plantes automatiquement.',
         spokenText: 'Le mode démo est actif. Vous pouvez modifier les détails et enregistrer votre plante.',
+      };
+    }
+    if (task === 'plant-care-guide') {
+      return {
+        commonName: 'Plante personnalisée',
+        scientificName: promptText.slice(0, 80),
+        suggestedRoom: 'Salon',
+        lightLevel: 'Lumière vive indirecte',
+        wateringIntervalDays: 7,
+        humidityTip: 'Vaporisez légèrement si l’air est sec.',
+        petSafety: 'Vérifiez la toxicité une fois l’IA en direct activée.',
+        careSummary: 'Mode démo : fiche d’entretien générée sans clé IA en direct.',
+        spokenText: 'Fiche d’entretien de démonstration mise à jour.',
       };
     }
     if (task === 'diagnose-plant') {
@@ -1298,9 +1472,26 @@ app.post('/v1/ai/structured', requireDevice, async (req, res) => {
     return res.status(400).json({ error: 'Attach a photo or enter a question first.' });
   }
 
-  const { route } = await resolveAppAndRoute(req.db, req.device.ownerId, appSlug, 'vision-default');
-  const instruction = buildStructuredTaskInstruction(task, context, schemaHint, language);
+  const { route } = await resolveAppAndRoute(
+    req.db,
+    req.device.ownerId,
+    appSlug,
+    imageBase64 ? 'vision-default' : 'text-default'
+  );
   const startedAt = Date.now();
+
+  let plantNet = null;
+  let plantNetDiseases = null;
+  if (task === 'identify-plant' && imageBase64) {
+    plantNet = await callPlantNetIdentify({ imageBase64, mimeType, language });
+  } else if (task === 'diagnose-plant' && imageBase64) {
+    plantNetDiseases = await callPlantNetDiseases({ imageBase64, mimeType, language });
+  }
+
+  const instruction = buildStructuredTaskInstruction(task, context, schemaHint, language, {
+    plantNet,
+    diseaseHints: plantNetDiseases?.hints || [],
+  });
   const result = await callStructuredJsonModel({
     route,
     instruction,
@@ -1309,6 +1500,36 @@ app.post('/v1/ai/structured', requireDevice, async (req, res) => {
     mimeType,
     task,
   });
+
+  if (!result.error && result.data) {
+    if (task === 'identify-plant' && plantNet) {
+      result.data.identificationSource = plantNet.found ? 'plantnet' : 'gemini';
+      result.data.identificationConfidence = plantNet.topMatch ? plantNet.topMatch.scorePercent : 0;
+      result.data.speciesCandidates = plantNet.candidates.map(({ commonName, scientificName, scorePercent, family }) => ({
+        commonName,
+        scientificName,
+        scorePercent,
+        family,
+      }));
+      if (plantNet.found && plantNet.topMatch && plantNet.topMatch.score >= 0.15 && !result.data.scientificName) {
+        result.data.scientificName = plantNet.topMatch.scientificName;
+      }
+      if (plantNet.found) {
+        result.providerUsed = 'plantnet+gemini';
+        if (result.meta) result.meta.provider = 'plantnet+gemini';
+      }
+    } else if (task === 'diagnose-plant' && plantNetDiseases) {
+      result.data.diseaseHints = plantNetDiseases.hints.map(({ code, description, scorePercent }) => ({
+        code,
+        description,
+        scorePercent,
+      }));
+      if (plantNetDiseases.hints.length > 0) {
+        result.providerUsed = 'plantnet+gemini';
+        if (result.meta) result.meta.provider = 'plantnet+gemini';
+      }
+    }
+  }
 
   await logUsage(req.db, {
     deviceId: req.device.deviceId,

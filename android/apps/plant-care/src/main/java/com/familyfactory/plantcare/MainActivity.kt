@@ -31,9 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.familyfactory.aiclient.CreateEventRequest
 import com.familyfactory.aiclient.HouseholdApiClient
 import com.familyfactory.aiclient.HouseholdEvent
 import com.familyfactory.aiclient.HouseholdItem
+import com.familyfactory.aiclient.StructuredTaskRequest
 import com.familyfactory.aiclient.UpdateItemRequest
 import com.familyfactory.auth.FamilyAuthClient
 import com.familyfactory.auth.FamilyCredentials
@@ -119,6 +121,7 @@ private fun PlantCareApp(
     var events by remember { mutableStateOf<List<HouseholdEvent>>(emptyList()) }
     var isLoadingPlants by remember { mutableStateOf(false) }
     var isLoadingEvents by remember { mutableStateOf(false) }
+    var isUpdatingSpecies by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -166,6 +169,85 @@ private fun PlantCareApp(
             }.onFailure { err ->
                 errorMsg = err.message ?: "Impossible de mettre à jour l’arrosage."
             }
+        }
+    }
+
+    fun updatePlantSpecies(plant: HouseholdItem, newSpecies: String, newTitle: String) {
+        val cleanSpecies = newSpecies.trim()
+        if (cleanSpecies.length < 2) {
+            errorMsg = "Veuillez saisir un nom d’espèce valide."
+            return
+        }
+        val cleanTitle = newTitle.trim().ifBlank { plant.title }
+        scope.launch {
+            isUpdatingSpecies = true
+            errorMsg = null
+            statusMsg = "Régénération des conseils pour « $cleanSpecies »…"
+            api.runStructuredTask(
+                credentials,
+                StructuredTaskRequest(
+                    appSlug = "plant-care",
+                    task = "plant-care-guide",
+                    prompt = "Génère les conseils d’entretien complets en français pour cette plante : $cleanSpecies",
+                    context = mapOf(
+                        "species" to cleanSpecies,
+                        "room" to plant.groupName,
+                        "plantName" to cleanTitle,
+                    ),
+                    language = "French",
+                ),
+            ).onSuccess { res ->
+                val id = PlantJson.parseIdentification(res.data)
+                val finalSpecies = id.scientificName.ifBlank { cleanSpecies }
+                val finalTitle = if (cleanTitle.equals(plant.subtitle, ignoreCase = true) && id.commonName.isNotBlank()) {
+                    id.commonName
+                } else {
+                    cleanTitle
+                }
+                val interval = id.wateringIntervalDays.coerceIn(1, 60)
+                val updatedData = plant.data + mapOf(
+                    "lightLevel" to id.lightLevel.trim(),
+                    "humidityTip" to id.humidityTip.trim(),
+                    "petSafety" to id.petSafety.trim(),
+                    "careSummary" to id.careSummary.trim(),
+                )
+                api.updateItem(
+                    credentials,
+                    "plant-care",
+                    plant.id,
+                    UpdateItemRequest(
+                        title = finalTitle,
+                        subtitle = finalSpecies,
+                        scheduleIntervalDays = interval,
+                        data = updatedData,
+                    ),
+                ).onSuccess { updated ->
+                    api.createEvent(
+                        credentials,
+                        "plant-care",
+                        plant.id,
+                        CreateEventRequest(
+                            eventType = "species_updated",
+                            title = "Espèce mise à jour",
+                            summary = "Espèce changée en $finalSpecies. Fiche d’entretien régénérée (arrosage tous les $interval j).",
+                        ),
+                    )
+                    plants = plants.map { if (it.id == updated.id) updated else it }
+                    val r = route
+                    if (r is PlantRoute.Detail && r.plant.id == updated.id) {
+                        route = PlantRoute.Detail(updated)
+                        loadEventsFor(updated.id)
+                    }
+                    statusMsg = "Espèce et conseils d’entretien mis à jour !"
+                }.onFailure { err ->
+                    statusMsg = null
+                    errorMsg = err.message ?: "Impossible d’enregistrer la nouvelle espèce."
+                }
+            }.onFailure { err ->
+                statusMsg = null
+                errorMsg = err.message ?: "Impossible de régénérer les conseils d’entretien."
+            }
+            isUpdatingSpecies = false
         }
     }
 
@@ -257,9 +339,14 @@ private fun PlantCareApp(
                 plant = r.plant,
                 events = events,
                 isLoadingEvents = isLoadingEvents,
+                statusMsg = statusMsg,
                 errorMsg = errorMsg,
+                isUpdatingSpecies = isUpdatingSpecies,
                 onWater = { markWatered(r.plant) },
                 onDiagnose = { route = PlantRoute.Diagnose(r.plant) },
+                onChangeSpecies = { newSpecies, newTitle ->
+                    updatePlantSpecies(r.plant, newSpecies, newTitle)
+                },
                 onDelete = {
                     scope.launch {
                         api.deleteItem(credentials, "plant-care", r.plant.id).onSuccess {

@@ -10,6 +10,21 @@ import java.util.Locale
 import kotlin.math.ceil
 
 @Serializable
+data class PlantSpeciesCandidate(
+    val commonName: String = "",
+    val scientificName: String = "",
+    val scorePercent: Int = 0,
+    val family: String = "",
+)
+
+@Serializable
+data class PlantDiseaseHint(
+    val code: String = "",
+    val description: String = "",
+    val scorePercent: Int = 0,
+)
+
+@Serializable
 data class PlantIdentification(
     val commonName: String = "",
     val scientificName: String = "",
@@ -20,6 +35,9 @@ data class PlantIdentification(
     val petSafety: String = "",
     val careSummary: String = "",
     val spokenText: String = "",
+    val identificationSource: String = "",
+    val identificationConfidence: Int = 0,
+    val speciesCandidates: List<PlantSpeciesCandidate> = emptyList(),
 )
 
 @Serializable
@@ -33,6 +51,7 @@ data class PlantDiagnosis(
     val followUpDays: Int = 3,
     val warning: String = "",
     val spokenText: String = "",
+    val diseaseHints: List<PlantDiseaseHint> = emptyList(),
 )
 
 object PlantJson {

@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,7 @@ import com.familyfactory.designsystem.rememberTtsController
 import com.familyfactory.designsystem.statusLabelFromKey
 import com.familyfactory.designsystem.statusToneFromKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -301,8 +303,73 @@ fun AddPlantScreen(
     var spokenGuide by remember { mutableStateOf("") }
 
     var isIdentifying by remember { mutableStateOf(false) }
+    var isRegeneratingCare by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    var lastGeneratedSpecies by remember { mutableStateOf("") }
+    var lastAutoCommonName by remember { mutableStateOf("") }
+    var identificationBadge by remember { mutableStateOf("") }
+    var speciesCandidates by remember { mutableStateOf<List<PlantSpeciesCandidate>>(emptyList()) }
+    var careRegenStatus by remember { mutableStateOf<String?>(null) }
+
+    suspend fun regenerateCareForSpecies(targetSpecies: String) {
+        val trimmed = targetSpecies.trim()
+        if (trimmed.length < 3) return
+        errorMsg = null
+        isRegeneratingCare = true
+        careRegenStatus = null
+        api.runStructuredTask(
+            credentials,
+            StructuredTaskRequest(
+                appSlug = "plant-care",
+                task = "plant-care-guide",
+                prompt = "Génère les conseils d’entretien complets en français pour cette plante : $trimmed",
+                context = mapOf(
+                    "species" to trimmed,
+                    "room" to room,
+                    "plantName" to nickname,
+                ),
+                language = "French",
+            ),
+        ).onSuccess { res ->
+            if (scientificName.trim().equals(trimmed, ignoreCase = true)) {
+                val id = PlantJson.parseIdentification(res.data)
+                if (id.commonName.isNotBlank() && (nickname.isBlank() || nickname.trim().equals(lastAutoCommonName, ignoreCase = true))) {
+                    nickname = id.commonName
+                    lastAutoCommonName = id.commonName.trim()
+                }
+                if (id.suggestedRoom in DEFAULT_ROOMS) {
+                    room = id.suggestedRoom
+                }
+                wateringDaysText = id.wateringIntervalDays.coerceIn(1, 60).toString()
+                lightLevel = id.lightLevel
+                humidityTip = id.humidityTip
+                petSafety = id.petSafety
+                careSummary = id.careSummary
+                spokenGuide = res.spokenText.ifBlank { id.spokenText }.ifBlank { id.careSummary }
+                lastGeneratedSpecies = trimmed
+                careRegenStatus = "Conseils d’entretien mis à jour pour $trimmed"
+            }
+        }.onFailure { err ->
+            if (scientificName.trim().equals(trimmed, ignoreCase = true)) {
+                errorMsg = err.message ?: "Impossible de régénérer les conseils pour cette espèce."
+            }
+        }
+        if (scientificName.trim().equals(trimmed, ignoreCase = true)) {
+            isRegeneratingCare = false
+        }
+    }
+
+    LaunchedEffect(scientificName) {
+        val trimmed = scientificName.trim()
+        if (trimmed.length >= 3 && !isIdentifying && !trimmed.equals(lastGeneratedSpecies, ignoreCase = true)) {
+            delay(1200)
+            if (scientificName.trim().equals(trimmed, ignoreCase = true) && !isIdentifying && !trimmed.equals(lastGeneratedSpecies, ignoreCase = true)) {
+                regenerateCareForSpecies(trimmed)
+            }
+        }
+    }
 
     val previewBitmap = remember(photoUri) {
         photoUri?.let { uri ->
@@ -340,6 +407,7 @@ fun AddPlantScreen(
                 onClick = {
                     val targetUri = photoUri ?: return@Button
                     errorMsg = null
+                    careRegenStatus = null
                     isIdentifying = true
                     scope.launch {
                         val b64 = withContext(Dispatchers.IO) {
@@ -361,15 +429,24 @@ fun AddPlantScreen(
                             ),
                         ).onSuccess { res ->
                             val id = PlantJson.parseIdentification(res.data)
+                            val sci = id.scientificName.trim()
+                            lastGeneratedSpecies = sci
+                            lastAutoCommonName = id.commonName.trim()
                             if (id.commonName.isNotBlank()) nickname = id.commonName
-                            if (id.scientificName.isNotBlank()) scientificName = id.scientificName
-                            if (id.suggestedRoom.isNotBlank()) room = id.suggestedRoom
+                            if (sci.isNotBlank()) scientificName = sci
+                            if (id.suggestedRoom in DEFAULT_ROOMS) room = id.suggestedRoom
                             wateringDaysText = id.wateringIntervalDays.coerceIn(1, 60).toString()
                             lightLevel = id.lightLevel
                             humidityTip = id.humidityTip
                             petSafety = id.petSafety
                             careSummary = id.careSummary
                             spokenGuide = res.spokenText.ifBlank { id.spokenText }.ifBlank { id.careSummary }
+                            speciesCandidates = id.speciesCandidates
+                            identificationBadge = if (id.identificationSource == "plantnet" && id.identificationConfidence > 0) {
+                                "Identifiée par Pl@ntNet (${id.identificationConfidence} %)"
+                            } else {
+                                "Identifiée par l’IA"
+                            }
                         }.onFailure { err ->
                             errorMsg = err.message ?: "Impossible d’identifier la plante."
                         }
@@ -382,8 +459,45 @@ fun AddPlantScreen(
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
                     Text("Identification en cours…")
                 } else {
-                    Text("✨ Identifier avec l’IA")
+                    Text("✨ Identifier avec Pl@ntNet")
                 }
+            }
+        }
+
+        if (identificationBadge.isNotBlank()) {
+            FamilyStatusBadge(label = identificationBadge, tone = StatusTone.INFO)
+        }
+
+        if (speciesCandidates.size > 1) {
+            val candidateLabels = speciesCandidates.map { cand ->
+                "${cand.commonName.ifBlank { cand.scientificName }} (${cand.scorePercent} %)"
+            }
+            val selectedLabel = speciesCandidates.firstOrNull {
+                it.scientificName.equals(scientificName.trim(), ignoreCase = true)
+            }?.let { "${it.commonName.ifBlank { it.scientificName }} (${it.scorePercent} %)" }.orEmpty()
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Autres espèces possibles (Pl@ntNet) :", style = MaterialTheme.typography.labelLarge)
+                FamilyFilterChips(
+                    options = candidateLabels,
+                    selected = selectedLabel,
+                    onSelect = { label ->
+                        val idx = candidateLabels.indexOf(label)
+                        val cand = speciesCandidates.getOrNull(idx) ?: return@FamilyFilterChips
+                        val nextSci = cand.scientificName.trim()
+                        val nextCommon = cand.commonName.ifBlank { nextSci }.trim()
+                        if (nickname.isBlank() || nickname.trim().equals(lastAutoCommonName, ignoreCase = true)) {
+                            nickname = nextCommon
+                        }
+                        lastAutoCommonName = nextCommon
+                        lastGeneratedSpecies = nextSci
+                        scientificName = nextSci
+                        identificationBadge = "Espèce Pl@ntNet sélectionnée (${cand.scorePercent} %)"
+                        scope.launch {
+                            regenerateCareForSpecies(nextSci)
+                        }
+                    },
+                )
             }
         }
 
@@ -403,6 +517,41 @@ fun AddPlantScreen(
             label = { Text("Espèce (nom scientifique)") },
             modifier = Modifier.fillMaxWidth(),
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isRegeneratingCare) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Text(
+                        "  Mise à jour des conseils pour cette espèce…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Text(
+                    careRegenStatus ?: "Changer l’espèce régénère les conseils d’entretien.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            TextButton(
+                enabled = scientificName.trim().length >= 3 && !isRegeneratingCare && !isIdentifying,
+                onClick = {
+                    val target = scientificName.trim()
+                    scope.launch { regenerateCareForSpecies(target) }
+                },
+            ) {
+                Text("🔄 Régénérer")
+            }
+        }
 
         Text("Pièce", style = MaterialTheme.typography.labelLarge)
         FamilyFilterChips(options = DEFAULT_ROOMS, selected = room, onSelect = { room = it })
@@ -501,14 +650,20 @@ fun PlantDetailScreen(
     plant: HouseholdItem,
     events: List<HouseholdEvent>,
     isLoadingEvents: Boolean,
+    statusMsg: String?,
     errorMsg: String?,
+    isUpdatingSpecies: Boolean,
     onWater: () -> Unit,
     onDiagnose: () -> Unit,
+    onChangeSpecies: (newSpecies: String, newTitle: String) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tts = rememberTtsController()
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showEditSpeciesDialog by remember { mutableStateOf(false) }
+    var editedSpecies by remember(plant.id, plant.subtitle) { mutableStateOf(plant.subtitle) }
+    var editedTitle by remember(plant.id, plant.title) { mutableStateOf(plant.title) }
 
     if (showDeleteDialog) {
         AlertDialog(
@@ -520,6 +675,50 @@ fun PlantDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Annuler") }
+            },
+        )
+    }
+
+    if (showEditSpeciesDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditSpeciesDialog = false },
+            title = { Text("Modifier l’espèce") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editedSpecies,
+                        onValueChange = { editedSpecies = it },
+                        label = { Text("Espèce (nom scientifique)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = editedTitle,
+                        onValueChange = { editedTitle = it },
+                        label = { Text("Nom / surnom") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Text(
+                        "Changer l’espèce régénérera automatiquement les conseils d’entretien (arrosage, lumière, humidité, animaux).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editedSpecies.trim().length >= 2 && !isUpdatingSpecies,
+                    onClick = {
+                        showEditSpeciesDialog = false
+                        onChangeSpecies(editedSpecies.trim(), editedTitle.trim())
+                    },
+                ) {
+                    Text("Mettre à jour & régénérer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditSpeciesDialog = false }) { Text("Annuler") }
             },
         )
     }
@@ -569,6 +768,28 @@ fun PlantDetailScreen(
                 }
             }
         }
+        if (isUpdatingSpecies) {
+            item {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        Text("Régénération des conseils d’entretien pour la nouvelle espèce…")
+                    }
+                }
+            }
+        } else {
+            statusMsg?.let { msg ->
+                item {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+                        Text(msg, modifier = Modifier.padding(12.dp))
+                    }
+                }
+            }
+        }
         errorMsg?.let { msg ->
             item {
                 Surface(color = CautionBg, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
@@ -583,7 +804,23 @@ fun PlantDetailScreen(
             val summary = plant.data["careSummary"].orEmpty()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Fiche d’entretien", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Fiche d’entretien", style = MaterialTheme.typography.titleMedium)
+                        TextButton(
+                            enabled = !isUpdatingSpecies,
+                            onClick = {
+                                editedSpecies = plant.subtitle
+                                editedTitle = plant.title
+                                showEditSpeciesDialog = true
+                            },
+                        ) {
+                            Text("✏️ Modifier l’espèce")
+                        }
+                    }
                     val every = plant.scheduleIntervalDays.coerceAtLeast(1)
                     Text("Arrosage : tous les $every jour${if (every > 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium)
                     if (light.isNotBlank()) Text("Lumière : $light", style = MaterialTheme.typography.bodyMedium)
@@ -806,6 +1043,13 @@ fun DiagnosePlantScreen(
                         )
                     }
                     Text("Cause probable (confiance : ${diag.confidence}) : ${diag.likelyCause}", style = MaterialTheme.typography.bodyLarge)
+                    if (diag.diseaseHints.isNotEmpty()) {
+                        Text(
+                            "Indice Pl@ntNet (bêta) : " + diag.diseaseHints.joinToString(", ") { "${it.description} (${it.scorePercent} %)" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (diag.immediateActions.isNotEmpty()) {
                         Text("À faire maintenant :", style = MaterialTheme.typography.titleMedium)
                         diag.immediateActions.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
