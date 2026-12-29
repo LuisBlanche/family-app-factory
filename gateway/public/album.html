@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Album Familial</title>
+  <link rel="stylesheet" href="/album.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">📸</div>
+      <div>
+        <h1>Album Familial</h1>
+        <p class="subtitle" id="actor-subtitle">Espace photo privé de la famille</p>
+      </div>
+    </div>
+    <div class="top-actions" id="top-actions" hidden>
+      <span id="actor-badge" class="pill pill-primary"></span>
+      <button id="open-upload-btn" class="btn btn-primary btn-sm" hidden>+ Ajouter</button>
+      <button id="logout-btn" class="btn btn-ghost btn-sm">Déconnexion</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status-banner" class="banner" role="alert" hidden></div>
+
+    <!-- Unauthenticated Gate -->
+    <section id="auth-gate" class="auth-wrap">
+      <div class="auth-card">
+        <div class="auth-hero-emoji">🎞️</div>
+        <h2>Bienvenue dans l’Album Familial</h2>
+        <p>Cet espace est privé. Ouvrez le lien d’invitation envoyé par les parents ou collez votre lien ci-dessous.</p>
+        <form id="token-login-form" class="auth-form">
+          <label>Lien d’invitation ou code d’accès
+            <input id="token-input" type="text" placeholder="Collez votre lien /album#token=..." autocomplete="off" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Ouvrir l’album</button>
+        </form>
+        <div class="auth-divider">ou (administrateur)</div>
+        <button id="admin-google-btn" type="button" class="btn btn-ghost" style="width:100%">
+          Se connecter avec Google (Admin)
+        </button>
+        <p class="small muted" style="margin-top:14px">
+          Compatible iPhone, iPad, Android et ordinateur · Aucune création de compte requise pour les proches.
+        </p>
+      </div>
+    </section>
+
+    <!-- Authenticated App -->
+    <div id="album-app" hidden>
+      <nav class="tabs" aria-label="Navigation album">
+        <button class="tab active" data-tab="photos">📷 Photos</button>
+        <button class="tab" data-tab="albums">📚 Albums</button>
+        <button class="tab" data-tab="members">🎂 Famille</button>
+        <button class="tab" data-tab="print" id="tab-btn-print" hidden>🖨️ Impression</button>
+        <button class="tab" data-tab="sharing" id="tab-btn-sharing" hidden>🔗 Partage &amp; Groupes</button>
+      </nav>
+
+      <!-- Tab: Photos -->
+      <section id="tab-photos">
+        <div id="alerts-strip" class="alert-strip" hidden></div>
+
+        <div class="filters-bar">
+          <select id="filter-group" aria-label="Filtrer par groupe">
+            <option value="">Tous les groupes</option>
+          </select>
+          <select id="filter-member" aria-label="Filtrer par membre">
+            <option value="">Toute la famille</option>
+          </select>
+          <input id="filter-from" type="date" aria-label="Date de début" title="Du" />
+          <input id="filter-to" type="date" aria-label="Date de fin" title="Au" />
+          <label class="check-chip">
+            <input id="filter-fav" type="checkbox" />
+            ❤️ Favoris
+          </label>
+          <div class="filter-spacer"></div>
+          <button id="toggle-select-btn" type="button" class="btn btn-ghost btn-sm">Sélectionner</button>
+          <button id="refresh-photos-btn" type="button" class="btn btn-ghost btn-sm">Actualiser</button>
+        </div>
+
+        <div id="album-active-filter" class="banner banner-info" hidden></div>
+
+        <div id="photos-grid" class="photo-grid"></div>
+        <div id="photos-empty" class="empty-state" hidden>
+          <h3>Aucune photo pour cette sélection</h3>
+          <p>Ajoutez vos premiers souvenirs ou ajustez les filtres ci-dessus.</p>
+        </div>
+
+        <div id="selection-bar" class="selection-bar" hidden>
+          <span id="selection-count"><strong>0</strong> photo sélectionnée</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button id="sel-zip-btn" class="btn btn-primary btn-sm">⬇️ Télécharger ZIP HD</button>
+            <button id="sel-cheerz-btn" class="btn btn-secondary btn-sm">📦 Préparer pour Cheerz</button>
+            <button id="sel-album-btn" class="btn btn-ghost btn-sm" hidden>📚 Ajouter à un album</button>
+            <button id="sel-print-btn" class="btn btn-teal btn-sm" hidden>🖨️ Imprimer (Prodigi)</button>
+            <button id="sel-clear-btn" class="btn btn-ghost btn-sm">Annuler</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Albums -->
+      <section id="tab-albums" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Albums photo</h2>
+              <p class="muted small" style="margin:0">Créez des albums manuels, par période, ou pour préparer un anniversaire.</p>
+            </div>
+            <button id="open-album-modal-btn" class="btn btn-primary btn-sm" hidden>+ Nouvel album</button>
+          </div>
+          <div id="albums-grid" class="cards-grid"></div>
+          <div id="albums-empty" class="empty-state" hidden>
+            Aucun album créé pour le moment.
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Members -->
+      <section id="tab-members" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Fiches famille &amp; anniversaires</h2>
+              <p class="muted small" style="margin:0">Étiquetage manuel uniquement — aucune analyse IA des visages.</p>
+            </div>
+            <button id="open-member-modal-btn" class="btn btn-primary btn-sm" hidden>+ Ajouter un membre</button>
+          </div>
+          <div id="members-grid" class="cards-grid"></div>
+          <div id="members-empty" class="empty-state" hidden>
+            Aucune fiche membre enregistrée. Ajoutez vos enfants et proches pour suivre leurs anniversaires et préparer leurs albums.
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: Print (Parents only) -->
+      <section id="tab-print" hidden>
+        <div class="two-col">
+          <div class="panel">
+            <h2>Exporter pour Cheerz</h2>
+            <p class="muted small">Cheerz n’offrant pas d’API publique, cet export télécharge un ZIP HD numéroté chronologiquement avec un guide d’import express.</p>
+            <div class="stack">
+              <label>Source de la sélection
+                <select id="cheerz-album-select">
+                  <option value="">Utiliser les photos sélectionnées</option>
+                </select>
+              </label>
+              <p id="cheerz-selection-info" class="small muted" style="margin:0"></p>
+              <button id="cheerz-download-btn" type="button" class="btn btn-primary">📦 Télécharger le ZIP prêt pour Cheerz</button>
+              <a href="https://www.cheerz.com/fr" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Ouvrir Cheerz (cheerz.com/fr) ↗</a>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Impression directe via Prodigi</h2>
+            <p id="prodigi-mode-note" class="pill pill-amber" style="margin-bottom:12px">Mode devis / simulation</p>
+            <form id="print-order-form" class="form-grid">
+              <label class="span-2">Album ou sélection
+                <select id="print-album-select">
+                  <option value="">Photos sélectionnées dans la galerie</option>
+                </select>
+              </label>
+              <label class="span-2">Format d’impression
+                <select id="print-product-select"></select>
+              </label>
+              <label>Exemplaires / photo
+                <input id="print-copies" type="number" min="1" max="20" value="1" />
+              </label>
+              <label>Livraison
+                <select id="print-shipping-method">
+                  <option value="Budget">Économique (Budget)</option>
+                  <option value="Standard">Standard suivie</option>
+                  <option value="Express">Express</option>
+                </select>
+              </label>
+              <label class="span-2">Nom complet du destinataire
+                <input id="print-name" required placeholder="Camille Martin" />
+              </label>
+              <label class="span-2">Adresse (ligne 1)
+                <input id="print-line1" required placeholder="12 rue des Lilas" />
+              </label>
+              <label>Code postal
+                <input id="print-zip" required placeholder="75011" />
+              </label>
+              <label>Ville
+                <input id="print-city" required placeholder="Paris" />
+              </label>
+              <label>Pays (ISO)
+                <input id="print-country" value="FR" maxlength="2" />
+              </label>
+              <label>Email (suivi transporteur)
+                <input id="print-email" type="email" placeholder="famille@exemple.fr" />
+              </label>
+              <div id="quote-result" class="quote-box span-2" hidden></div>
+              <div class="span-2" style="display:flex; gap:8px; flex-wrap:wrap">
+                <button id="print-quote-btn" type="button" class="btn btn-secondary">Calculer un devis</button>
+                <button id="print-submit-btn" type="submit" class="btn btn-teal">Envoyer la commande</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Historique des commandes &amp; exports</h3>
+          <div id="print-orders-list" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- Tab: Sharing & Groups (Parents only) -->
+      <section id="tab-sharing" hidden>
+        <div class="two-col">
+          <div class="panel">
+            <h2>Groupes de partage</h2>
+            <p class="muted small">Choisissez précisément qui peut voir chaque photo (famille proche, éloignée, parents uniquement, etc.).</p>
+            <div id="groups-list" class="stack" style="margin-bottom:14px"></div>
+            <form id="group-form" class="form-grid">
+              <label class="span-2">Nouveau groupe
+                <input id="group-name" required placeholder="Ex : Parrain & Marraine, Amis proches..." />
+              </label>
+              <label>Emoji
+                <input id="group-emoji" value="🎉" maxlength="8" />
+              </label>
+              <label>Couleur
+                <input id="group-color" type="color" value="#0F766E" style="height:40px; padding:3px" />
+              </label>
+              <div class="span-2">
+                <button type="submit" class="btn btn-primary">Créer le groupe</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>Liens d’invitation Web (iPhone / PC)</h2>
+            <p class="muted small">Envoyez un lien privé à un proche pour qu’il consulte, commente et télécharge les photos des groupes choisis.</p>
+            <form id="invite-form" class="form-grid">
+              <label>Nom du lien
+                <input id="invite-label" required placeholder="Papi & Mamie Lyon" />
+              </label>
+              <label>Nom affiché
+                <input id="invite-guest" placeholder="Mamie" />
+              </label>
+              <label class="span-2">Droits
+                <select id="invite-role">
+                  <option value="viewer">Lecteur (voir, commenter, télécharger)</option>
+                  <option value="contributor">Contributeur (peut aussi ajouter des photos)</option>
+                  <option value="parent">Parent (accès complet)</option>
+                </select>
+              </label>
+              <div class="span-2">
+                <span class="small" style="font-weight:600; display:block; margin-bottom:6px">Groupes visibles</span>
+                <div id="invite-groups-checks" class="checkbox-group"></div>
+              </div>
+              <div class="span-2">
+                <button type="submit" class="btn btn-primary">Générer un lien privé</button>
+              </div>
+            </form>
+
+            <div id="invite-qr-box" class="qr-box" hidden>
+              <strong id="invite-qr-title"></strong>
+              <div style="margin-top:10px"><img id="invite-qr-img" alt="QR d’invitation album" /></div>
+              <div class="copy-row">
+                <input id="invite-qr-url" readonly />
+                <button id="invite-copy-btn" type="button" class="btn btn-secondary btn-sm">Copier</button>
+              </div>
+            </div>
+
+            <h3 style="margin-top:18px">Invitations actives</h3>
+            <div id="invites-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal: Upload photos -->
+  <div id="upload-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Ajouter des photos</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="upload-modal">Fermer</button>
+      </div>
+      <form id="upload-form" class="form-grid">
+        <label class="span-2">Choisir une ou plusieurs photos
+          <input id="upload-files" type="file" accept="image/*" multiple required />
+        </label>
+        <label>Date de la prise de vue
+          <input id="upload-date" type="date" />
+        </label>
+        <label>Ajouter à un album (optionnel)
+          <select id="upload-album">
+            <option value="">Aucun album</option>
+          </select>
+        </label>
+        <label class="span-2">Légende (optionnel)
+          <input id="upload-caption" placeholder="Premiers pas dans le jardin..." />
+        </label>
+        <div class="span-2">
+          <span class="small" style="font-weight:600; display:block; margin-bottom:6px">Groupes autorisés à voir</span>
+          <div id="upload-groups-checks" class="checkbox-group"></div>
+        </div>
+        <div class="span-2">
+          <span class="small" style="font-weight:600; display:block; margin-bottom:6px">Identifier des membres (tag manuel)</span>
+          <div id="upload-members-checks" class="checkbox-group"></div>
+        </div>
+        <div id="upload-progress" class="small muted span-2" hidden></div>
+        <div class="span-2" style="display:flex; gap:8px; justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" data-close="upload-modal">Annuler</button>
+          <button id="upload-submit-btn" type="submit" class="btn btn-primary">Envoyer en HD</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create Album -->
+  <div id="album-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Créer un album photo</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="album-modal">Fermer</button>
+      </div>
+      <form id="album-form" class="form-grid">
+        <label class="span-2">Mode de création
+          <select id="album-mode">
+            <option value="manual">Manuel (album vide ou sélection actuelle)</option>
+            <option value="period">Tri automatique par période</option>
+            <option value="birthday">Album anniversaire d’un membre (12 derniers mois)</option>
+            <option value="child_periodic">Album périodique enfant</option>
+          </select>
+        </label>
+        <label class="span-2">Titre de l’album
+          <input id="album-title" placeholder="Été 2026 en Bretagne" />
+        </label>
+        <label class="span-2">Description (optionnel)
+          <input id="album-desc" placeholder="Les meilleurs moments en famille..." />
+        </label>
+        <label id="album-member-wrap" class="span-2" hidden>Membre concerné
+          <select id="album-member"></select>
+        </label>
+        <label id="album-start-wrap" hidden>Date de début
+          <input id="album-start" type="date" />
+        </label>
+        <label id="album-end-wrap" hidden>Date de fin
+          <input id="album-end" type="date" />
+        </label>
+        <div class="span-2">
+          <span class="small" style="font-weight:600; display:block; margin-bottom:6px">Groupes de visibilité</span>
+          <div id="album-groups-checks" class="checkbox-group"></div>
+        </div>
+        <div class="span-2" style="display:flex; gap:8px; justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" data-close="album-modal">Annuler</button>
+          <button type="submit" class="btn btn-primary">Créer l’album</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Member -->
+  <div id="member-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="member-modal-title">Ajouter un membre</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="member-modal">Fermer</button>
+      </div>
+      <form id="member-form" class="form-grid">
+        <input id="member-id" type="hidden" />
+        <label>Prénom / Nom
+          <input id="member-name" required placeholder="Léo" />
+        </label>
+        <label>Lien familial
+          <input id="member-relation" placeholder="Fils, Fille, Grand-mère..." />
+        </label>
+        <label>Date de naissance
+          <input id="member-birth" type="date" />
+        </label>
+        <label>Fréquence album (mois)
+          <input id="member-freq" type="number" min="0" max="36" value="0" />
+        </label>
+        <label class="span-2">Photo de profil (optionnel)
+          <input id="member-avatar-file" type="file" accept="image/*" />
+        </label>
+        <label class="span-2">Notes (optionnel)
+          <textarea id="member-notes" rows="2" placeholder="Idées de cadeaux, thème d’album..."></textarea>
+        </label>
+        <div class="span-2" style="display:flex; gap:8px; justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" data-close="member-modal">Annuler</button>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add selected photos to album -->
+  <div id="assign-album-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Ajouter à un album</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="assign-album-modal">Fermer</button>
+      </div>
+      <form id="assign-album-form" class="stack">
+        <label>Choisir l’album
+          <select id="assign-album-select" required></select>
+        </label>
+        <div style="display:flex; gap:8px; justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" data-close="assign-album-modal">Annuler</button>
+          <button type="submit" class="btn btn-primary">Ajouter la sélection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Photo Detail & Comments -->
+  <div id="lightbox-modal" class="modal-backdrop" hidden>
+    <div class="lightbox-card">
+      <div class="lightbox-media">
+        <img id="lb-img" alt="Photo agrandie" />
+      </div>
+      <div class="lightbox-side">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px">
+          <strong id="lb-date" class="small muted"></strong>
+          <button type="button" class="btn btn-ghost btn-sm" data-close="lightbox-modal">✕ Fermer</button>
+        </div>
+        <h3 id="lb-caption" style="margin:0"></h3>
+        <div id="lb-meta" class="small muted"></div>
+        <div id="lb-tags" class="checkbox-group"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <a id="lb-download-btn" class="btn btn-primary btn-sm" href="#" download>⬇️ Télécharger HD</a>
+          <button id="lb-fav-btn" type="button" class="btn btn-secondary btn-sm">🤍 Favori</button>
+          <button id="lb-delete-btn" type="button" class="btn btn-danger-ghost btn-sm" hidden>Supprimer</button>
+        </div>
+
+        <details id="lb-edit-details" hidden>
+          <summary class="small" style="font-weight:600; cursor:pointer">Modifier légende, groupes &amp; membres</summary>
+          <form id="lb-edit-form" class="stack" style="margin-top:10px">
+            <input id="lb-edit-caption" placeholder="Légende" />
+            <input id="lb-edit-date" type="date" />
+            <div>
+              <span class="small" style="font-weight:600">Groupes</span>
+              <div id="lb-edit-groups" class="checkbox-group" style="margin-top:4px"></div>
+            </div>
+            <div>
+              <span class="small" style="font-weight:600">Membres</span>
+              <div id="lb-edit-members" class="checkbox-group" style="margin-top:4px"></div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+          </form>
+        </details>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0" />
+        <strong class="small">Commentaires</strong>
+        <div id="lb-comments" class="comment-list"></div>
+        <form id="lb-comment-form" class="comment-form">
+          <input id="lb-comment-input" placeholder="Écrire un commentaire…" maxlength="1000" required />
+          <button type="submit" class="btn btn-primary btn-sm">Envoyer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/album-client.js"></script>
+</body>
+</html>

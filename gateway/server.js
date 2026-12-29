@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { initializeApp as initAdminApp, getApps as getAdminApps, applicationDefault } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { registerAlbumRoutes } from './album.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,7 +50,7 @@ function ensureFirebaseAdmin() {
 ensureFirebaseAdmin();
 
 const app = express();
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '25mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function sha256Hex(value) {
@@ -553,7 +554,7 @@ app.get('/v1/health', (_req, res) => {
 
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const cert = (process.env.ANDROID_CERT_SHA256 || '').trim();
-  const packages = (process.env.ANDROID_PACKAGES || 'com.familyfactory.hub,com.familyfactory.snaphelper')
+  const packages = (process.env.ANDROID_PACKAGES || 'com.familyfactory.hub,com.familyfactory.snaphelper,com.familyfactory.plantcare,com.familyfactory.familyalbum')
     .split(',')
     .map((p) => p.trim())
     .filter(Boolean);
@@ -651,6 +652,10 @@ app.get('/download/family-hub.apk', async (req, res) => {
 
 app.get('/install', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'install.html'));
+});
+
+app.get('/album', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'album.html'));
 });
 
 app.get('/', (_req, res) => {
@@ -771,6 +776,23 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
       inputModes: ['camera', 'gallery', 'voice', 'text'],
       quickPrompts: ['Identifier la plante', 'Feuilles jaunes', 'Tiges tombantes', 'Conseils d’arrosage'],
     },
+    {
+      slug: 'family-album',
+      name: 'Album Familial',
+      description: 'Stockez, partagez par groupes (famille proche, éloignée, parents), commentez, téléchargez et imprimez vos albums photo via Prodigi ou Cheerz.',
+      iconEmoji: '📸',
+      accentHex: '#BE185D',
+      deliveryMode: 'apk',
+      packageName: 'com.familyfactory.familyalbum',
+      latestVersionCode: 4,
+      latestVersionName: '1.4.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.4.0/family-album-release.apk',
+      apkSha256: '',
+      modelAlias: 'text-default',
+      systemPrompt: 'Tu es l’assistant de l’Album Familial. Réponds toujours en français chaleureux et concis.',
+      inputModes: ['camera', 'gallery', 'text'],
+      quickPrompts: ['Préparer un album anniversaire', 'Trier mes souvenirs'],
+    },
   ];
 
   const batch = firestore.batch();
@@ -839,6 +861,10 @@ app.post('/api/admin/devices', requireAdmin, async (req, res) => {
   const label = String(req.body?.label || '').trim().slice(0, 80);
   const memberName = String(req.body?.memberName || label || 'Family Member').trim().slice(0, 80);
   const dailyLimit = Math.max(1, Math.min(5000, Number(req.body?.dailyLimit || 100)));
+  const albumRole = ['parent', 'contributor', 'viewer'].includes(req.body?.albumRole) ? req.body.albumRole : 'parent';
+  const albumGroups = Array.isArray(req.body?.albumGroups)
+    ? req.body.albumGroups.map((g) => String(g).trim().slice(0, 128)).filter(Boolean).slice(0, 30)
+    : [];
 
   if (!label) {
     return res.status(400).json({ error: 'Phone label is required.' });
@@ -853,6 +879,8 @@ app.post('/api/admin/devices', requireAdmin, async (req, res) => {
     memberName,
     tokenHash,
     dailyLimit,
+    albumRole,
+    albumGroups,
     requestsToday: 0,
     lastQuotaDate: today,
     revoked: false,
@@ -1852,6 +1880,14 @@ app.post('/v1/apps/:slug/items/:id/events', requireDevice, async (req, res) => {
     console.error('Create event error:', err.message);
     res.status(500).json({ error: 'Could not save timeline event.' });
   }
+});
+
+registerAlbumRoutes(app, {
+  ensureFirebaseAdmin,
+  requireAdmin,
+  getPublicBaseUrl,
+  sha256Hex,
+  ADMIN_EMAIL,
 });
 
 const port = Number(process.env.PORT || 8080);

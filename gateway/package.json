@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "build": "bun build ./src/client.js --outdir=./public --target=browser --minify"
+    "build": "bun build ./src/client.js ./src/album-client.js --outdir=./public --target=browser --minify"
   },
   "dependencies": {
+    "@google-cloud/storage": "^7.14.0",
     "express": "^4.21.2",
     "firebase": "^11.2.0",
     "firebase-admin": "^13.0.2",
+    "jszip": "^3.10.1",
     "qrcode": "^1.5.4"
   }
 }

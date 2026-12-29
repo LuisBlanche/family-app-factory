@@ -9,4 +9,5 @@ node_modules/
 dist/
 .env*
 gateway/public/client.js
+gateway/public/album-client.js
 .DS_Store

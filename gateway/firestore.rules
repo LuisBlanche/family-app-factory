@@ -22,6 +22,23 @@ rules_version = '2';
 //     data, createdBy, createdAt, updatedAt (Admin SDK writes only)
 //   Collection app_events (ID: auto) -> ownerId, appSlug, itemId, eventType, title, summary,
 //     healthStatus, bullets, warning, thumbnailBase64, actorName, createdAt (Admin SDK writes only)
+//   Collection album_groups (ID: auto or default slug) -> ownerId, slug, name, emoji, colorHex,
+//     sortOrder, isDefault, createdAt (Admin SDK writes only)
+//   Collection album_members (ID: auto) -> ownerId, name, relation, birthDate, avatarBase64, notes,
+//     printFrequencyMonths, lastAlbumCreatedAt, createdAt, updatedAt (Admin SDK writes only)
+//   Collection album_photos (ID: auto) -> ownerId, storagePath, thumbPath, caption, takenDate,
+//     takenAt, uploadedBy, uploadedById, groupIds, memberIds, albumIds, favorite, commentCount,
+//     width, height, sizeBytes, createdAt, updatedAt (Admin SDK writes only)
+//   Collection album_albums (ID: auto) -> ownerId, title, description, kind, periodStart, periodEnd,
+//     memberId, groupIds, photoIds, coverPhotoId, createdBy, createdAt, updatedAt (Admin SDK writes only)
+//   Collection album_comments (ID: auto) -> ownerId, photoId, authorName, authorId, text, createdAt
+//     (Admin SDK writes only)
+//   Collection album_invites (ID: auto) -> ownerId, label, guestName, role, groupIds,
+//     tokenHash (sha256 hex), revoked, useCount, lastUsedAt, createdBy, createdAt (Admin SDK writes only)
+//   Collection album_print_orders (ID: auto) -> ownerId, albumId, title, provider, mode, productId,
+//     sku, copies, photoIds, photoCount, assetAccessToken, assetExpiresAt, status, prodigiOrderId,
+//     shippingMethod, estimatedTotalEur, currency, trackingUrl, message, createdBy, createdAt,
+//     updatedAt (Admin SDK writes only)
 //
 // Access Matrix:
 //   Collection apps -> get/list: admin owner; create/update/delete: admin owner with schema validation
@@ -30,6 +47,13 @@ rules_version = '2';
 //   Collection usage_logs -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
 //   Collection app_items -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
 //   Collection app_events -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_groups -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_members -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_photos -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_albums -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_comments -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_invites -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
+//   Collection album_print_orders -> get/list: admin owner; create/update/delete: server Admin SDK only (denied to clients)
 //   All other paths -> denied by default
 
 service cloud.firestore {
@@ -169,6 +193,41 @@ service cloud.firestore {
     }
 
     match /app_events/{eventId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_groups/{groupId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_members/{memberId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_photos/{photoId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_albums/{albumId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_comments/{commentId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_invites/{inviteId} {
+      allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /album_print_orders/{orderId} {
       allow get, list: if isAdmin() && resource.data.ownerId == request.auth.uid;
       allow create, update, delete: if false;
     }

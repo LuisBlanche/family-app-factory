@@ -358,6 +358,150 @@
         "ownerId", "appSlug", "itemId", "eventType", "title", "summary",
         "healthStatus", "bullets", "warning", "thumbnailBase64", "actorName", "createdAt"
       ]
+    },
+    "AlbumGroup": {
+      "title": "AlbumGroup",
+      "description": "Audience group controlling visibility of shared family photos (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 60 },
+        "emoji": { "type": "string", "maxLength": 12 },
+        "colorHex": { "type": "string", "maxLength": 7 },
+        "sortOrder": { "type": "integer" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "name", "emoji", "colorHex", "sortOrder", "isDefault", "createdAt"]
+    },
+    "AlbumMember": {
+      "title": "AlbumMember",
+      "description": "Family member card with birthDate for manual photo tagging and birthday/periodic albums (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "relation": { "type": "string", "maxLength": 60 },
+        "birthDate": { "type": "string", "maxLength": 10 },
+        "avatarBase64": { "type": "string", "maxLength": 65000 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "printFrequencyMonths": { "type": "integer" },
+        "lastAlbumCreatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "relation", "birthDate", "avatarBase64", "notes", "printFrequencyMonths", "createdAt", "updatedAt"]
+    },
+    "AlbumPhoto": {
+      "title": "AlbumPhoto",
+      "description": "Metadata for an HD photo stored in the private GCS bucket (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "storagePath": { "type": "string", "maxLength": 256 },
+        "thumbPath": { "type": "string", "maxLength": 256 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "takenDate": { "type": "string", "maxLength": 10 },
+        "takenAt": { "type": "string", "format": "date-time" },
+        "uploadedBy": { "type": "string", "maxLength": 80 },
+        "uploadedById": { "type": "string", "maxLength": 128 },
+        "groupIds": { "type": "array", "maxItems": 30 },
+        "memberIds": { "type": "array", "maxItems": 30 },
+        "albumIds": { "type": "array", "maxItems": 20 },
+        "favorite": { "type": "boolean" },
+        "commentCount": { "type": "integer" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "storagePath", "thumbPath", "caption", "takenDate", "takenAt", "uploadedBy", "uploadedById", "groupIds", "memberIds", "albumIds", "favorite", "commentCount", "width", "height", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "AlbumCollection": {
+      "title": "AlbumCollection",
+      "description": "Curated or auto-generated photo album (manual, period, birthday, child periodic; server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "kind": { "type": "string", "maxLength": 32 },
+        "periodStart": { "type": "string", "maxLength": 10 },
+        "periodEnd": { "type": "string", "maxLength": 10 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "groupIds": { "type": "array", "maxItems": 30 },
+        "photoIds": { "type": "array", "maxItems": 500 },
+        "coverPhotoId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "kind", "periodStart", "periodEnd", "memberId", "groupIds", "photoIds", "coverPhotoId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AlbumComment": {
+      "title": "AlbumComment",
+      "description": "Comment attached to a family photo (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "photoId", "authorName", "authorId", "text", "createdAt"]
+    },
+    "AlbumInvite": {
+      "title": "AlbumInvite",
+      "description": "Revocable web portal invite link storing only SHA-256 tokenHash (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 80 },
+        "guestName": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "maxLength": 24 },
+        "groupIds": { "type": "array", "maxItems": 30 },
+        "tokenHash": { "type": "string", "maxLength": 64 },
+        "revoked": { "type": "boolean" },
+        "useCount": { "type": "integer" },
+        "lastUsedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "guestName", "role", "groupIds", "tokenHash", "revoked", "useCount", "createdBy", "createdAt"]
+    },
+    "AlbumPrintOrder": {
+      "title": "AlbumPrintOrder",
+      "description": "Prodigi print order or Cheerz export record with expiring asset proxy token (server Admin SDK writes only).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "albumId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "provider": { "type": "string", "maxLength": 24 },
+        "mode": { "type": "string", "maxLength": 24 },
+        "productId": { "type": "string", "maxLength": 40 },
+        "sku": { "type": "string", "maxLength": 60 },
+        "copies": { "type": "integer" },
+        "photoIds": { "type": "array", "maxItems": 150 },
+        "photoCount": { "type": "integer" },
+        "assetAccessToken": { "type": "string", "maxLength": 64 },
+        "assetExpiresAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "maxLength": 40 },
+        "prodigiOrderId": { "type": "string", "maxLength": 128 },
+        "shippingMethod": { "type": "string", "maxLength": 32 },
+        "estimatedTotalEur": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "trackingUrl": { "type": "string", "maxLength": 512 },
+        "message": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "provider", "mode", "productId", "sku", "copies", "photoIds", "photoCount", "status", "shippingMethod", "estimatedTotalEur", "currency", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -384,6 +528,34 @@
     "/app_events/{eventId}": {
       "schema": "AppEvent",
       "description": "Photo checkups, watering logs, and diagnosis history linked to household items."
+    },
+    "/album_groups/{groupId}": {
+      "schema": "AlbumGroup",
+      "description": "Audience groups for Family Album visibility (Admin SDK writes only)."
+    },
+    "/album_members/{memberId}": {
+      "schema": "AlbumMember",
+      "description": "Family member profiles with birthDate for manual tagging and birthday albums (Admin SDK writes only)."
+    },
+    "/album_photos/{photoId}": {
+      "schema": "AlbumPhoto",
+      "description": "Metadata for photos stored in the private GCS bucket (Admin SDK writes only)."
+    },
+    "/album_albums/{albumId}": {
+      "schema": "AlbumCollection",
+      "description": "Manual, period, birthday, and periodic photo albums (Admin SDK writes only)."
+    },
+    "/album_comments/{commentId}": {
+      "schema": "AlbumComment",
+      "description": "Comments attached to photos (Admin SDK writes only)."
+    },
+    "/album_invites/{inviteId}": {
+      "schema": "AlbumInvite",
+      "description": "Hashed, revocable web invite links for /album (Admin SDK writes only)."
+    },
+    "/album_print_orders/{orderId}": {
+      "schema": "AlbumPrintOrder",
+      "description": "Print orders for Prodigi API and Cheerz export records (Admin SDK writes only)."
     }
   }
 }

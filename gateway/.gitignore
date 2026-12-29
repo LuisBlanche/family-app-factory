@@ -1,3 +1,4 @@
 node_modules/
 .env*
 public/client.js
+public/album-client.js

@@ -80,6 +80,8 @@ const state = {
   routes: [],
   devices: [],
   logs: [],
+  albumGroups: [],
+  albumInvites: [],
   unsubs: [],
 };
 
@@ -205,6 +207,81 @@ function attachSubscriptions(user) {
       (err) => handleFirestoreError(err, OperationType.LIST, 'usage_logs')
     )
   );
+
+  loadAdminAlbumMeta();
+}
+
+async function loadAdminAlbumMeta() {
+  try {
+    const [gOut, iOut] = await Promise.all([
+      apiFetch('/api/admin/album/groups'),
+      apiFetch('/api/admin/album/invites'),
+    ]);
+    state.albumGroups = gOut.groups || [];
+    state.albumInvites = iOut.invites || [];
+    renderAlbumGroupPickers();
+    renderAlbumInvites();
+    renderDevices();
+  } catch (err) {
+    console.warn('Album meta load warning:', err.message);
+  }
+}
+
+function renderAlbumGroupPickers() {
+  const renderChecks = (containerId, name) => {
+    const box = el(containerId);
+    if (!box) return;
+    box.innerHTML = state.albumGroups
+      .map(
+        (g) => `
+        <label class="chip" style="flex-direction:row; align-items:center; gap:5px; cursor:pointer">
+          <input type="checkbox" name="${name}" value="${escapeHtml(g.id)}" style="margin:0;padding:0;width:auto" ${g.slug === 'famille-proche' ? 'checked' : ''} />
+          <span>${escapeHtml(g.emoji)} ${escapeHtml(g.name)}</span>
+        </label>`
+      )
+      .join('');
+  };
+  renderChecks('device-album-groups', 'dev-alb-grp');
+  renderChecks('adm-inv-groups', 'adm-inv-grp');
+}
+
+function renderAlbumInvites() {
+  const container = el('album-invites-list');
+  if (!container) return;
+  if (!state.albumInvites.length) {
+    container.innerHTML = '<div class="empty-state">Aucun lien d’invitation créé pour le moment.</div>';
+    return;
+  }
+  const grpName = new Map(state.albumGroups.map((g) => [g.id, `${g.emoji} ${g.name}`]));
+  container.innerHTML = state.albumInvites
+    .map((inv) => {
+      const labels = (inv.groupIds || []).map((id) => grpName.get(id) || id).join(', ');
+      return `
+        <div class="device-row ${inv.revoked ? 'revoked' : ''}">
+          <div>
+            <strong>${escapeHtml(inv.label)}</strong>
+            <div class="muted small">${escapeHtml(inv.guestName)} · ${escapeHtml(inv.role)} · ${escapeHtml(labels || 'Tous')} · ${Number(inv.useCount || 0)} visite(s)</div>
+          </div>
+          <div class="row-actions">
+            <span class="pill ${inv.revoked ? 'pill-off' : 'pill-on'}">${inv.revoked ? 'Révoqué' : 'Actif'}</span>
+            ${!inv.revoked ? `<button class="btn btn-sm btn-danger-ghost" data-revoke-adm-inv="${escapeHtml(inv.id)}">Révoquer</button>` : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  container.querySelectorAll('[data-revoke-adm-inv]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Révoquer ce lien d’invitation ?')) return;
+      try {
+        await apiFetch(`/api/admin/album/invites/${btn.dataset.revokeAdmInv}/revoke`, { method: 'POST' });
+        await loadAdminAlbumMeta();
+        showBanner('Invitation révoquée.', 'info');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      }
+    });
+  });
 }
 
 function renderStats() {
@@ -310,19 +387,27 @@ function renderDevices() {
     return;
   }
 
+  const grpName = new Map(state.albumGroups.map((g) => [g.id, g.name]));
   container.innerHTML = state.devices
     .map(
-      (d) => `
+      (d) => {
+        const aRole = d.albumRole || 'parent';
+        const aGroups = Array.isArray(d.albumGroups) && d.albumGroups.length
+          ? d.albumGroups.map((id) => grpName.get(id) || id).join(', ')
+          : 'Tous les groupes';
+        return `
       <div class="device-row ${d.revoked ? 'revoked' : ''}">
         <div>
           <strong>${escapeHtml(d.label)}</strong>
           <div class="muted small">${escapeHtml(d.memberName)} · ${Number(d.requestsToday || 0)} / ${Number(d.dailyLimit || 100)} aujourd’hui</div>
+          <div class="muted small">Album : ${escapeHtml(aRole)} · ${escapeHtml(aGroups)}</div>
         </div>
         <div class="row-actions">
           <span class="pill ${d.revoked ? 'pill-off' : 'pill-on'}">${d.revoked ? 'Révoqué' : 'Actif'}</span>
           ${!d.revoked ? `<button class="btn btn-sm btn-danger-ghost" data-revoke="${escapeHtml(d.id)}">Révoquer</button>` : ''}
         </div>
-      </div>`
+      </div>`;
+      }
     )
     .join('');
 
@@ -449,10 +534,18 @@ function bindForms() {
     const label = el('device-label').value.trim();
     const memberName = el('device-member').value.trim() || label;
     const dailyLimit = parseInt(el('device-limit').value || '100', 10);
+    const albumRole = el('device-album-role')?.value || 'parent';
+    const albumGroups = [...document.querySelectorAll('#device-album-groups input[type="checkbox"]:checked')].map((i) => i.value);
     try {
       const out = await apiFetch('/api/admin/devices', {
         method: 'POST',
-        body: JSON.stringify({ label, memberName, dailyLimit }),
+        body: JSON.stringify({
+          label,
+          memberName,
+          dailyLimit,
+          albumRole,
+          albumGroups: albumRole === 'parent' ? [] : albumGroups,
+        }),
       });
       el('qr-image').src = out.qrDataUrl;
       el('qr-link').value = out.pairUri;
@@ -460,10 +553,39 @@ function bindForms() {
       el('qr-panel').hidden = false;
       el('device-form').reset();
       el('device-limit').value = '100';
+      renderAlbumGroupPickers();
       showBanner(`QR code prêt pour ${out.label}.`, 'info');
     } catch (err) {
       showBanner(err.message, 'error');
     }
+  });
+
+  el('album-invite-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = el('adm-inv-label').value.trim();
+    const guestName = el('adm-inv-guest').value.trim() || label;
+    const role = el('adm-inv-role').value;
+    const groupIds = [...document.querySelectorAll('#adm-inv-groups input[type="checkbox"]:checked')].map((i) => i.value);
+    try {
+      const out = await apiFetch('/api/admin/album/invites', {
+        method: 'POST',
+        body: JSON.stringify({ label, guestName, role, groupIds }),
+      });
+      el('adm-inv-qr-title').textContent = `Lien privé pour ${out.invite.guestName}`;
+      el('adm-inv-qr-image').src = out.qrDataUrl;
+      el('adm-inv-qr-link').value = out.inviteUrl;
+      el('adm-inv-qr-panel').hidden = false;
+      el('album-invite-form').reset();
+      await loadAdminAlbumMeta();
+      showBanner(`Lien d’invitation prêt pour ${out.invite.guestName}.`, 'info');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    }
+  });
+
+  el('adm-inv-copy-btn')?.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(el('adm-inv-qr-link').value);
+    showBanner('Lien d’invitation Album copié.', 'info');
   });
 
   el('copy-link-btn').addEventListener('click', async () => {

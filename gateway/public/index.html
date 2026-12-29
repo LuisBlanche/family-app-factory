@@ -16,6 +16,7 @@
       </div>
     </div>
     <div class="auth-actions">
+      <a href="/album" class="btn btn-secondary">📸 Album Familial</a>
       <a href="/install" class="btn btn-ghost">Page d’installation</a>
       <span id="user-pill" class="pill pill-on" hidden></span>
       <button id="signin-btn" class="btn btn-primary">Se connecter avec Google</button>
@@ -119,7 +120,18 @@
             <h3 class="span-2">Associer un nouveau téléphone</h3>
             <label>Nom du téléphone <input id="device-label" required placeholder="Pixel de Maman" /></label>
             <label>Membre de la famille <input id="device-member" placeholder="Maman" /></label>
-            <label class="span-2">Limite quotidienne de requêtes IA <input id="device-limit" type="number" min="1" max="5000" value="100" /></label>
+            <label>Limite quotidienne IA <input id="device-limit" type="number" min="1" max="5000" value="100" /></label>
+            <label>Rôle Album Familial
+              <select id="device-album-role">
+                <option value="parent">Parent (accès complet)</option>
+                <option value="contributor">Contributeur (groupes choisis)</option>
+                <option value="viewer">Lecteur (groupes choisis)</option>
+              </select>
+            </label>
+            <div class="span-2">
+              <span class="small" style="font-weight:600; display:block; margin-bottom:4px">Groupes Album autorisés (optionnel — tous si Parent)</span>
+              <div id="device-album-groups" class="chips"></div>
+            </div>
             <div class="span-2">
               <button type="submit" class="btn btn-primary">Générer un QR d’association</button>
             </div>
@@ -176,6 +188,43 @@
           </form>
         </section>
       </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Invitations Web — Album Familial (<code>/album</code>)</h2>
+            <p class="muted" style="margin:0">Créez un lien privé pour les proches sur iPhone, iPad ou ordinateur, limité à leurs groupes.</p>
+          </div>
+          <a href="/album" class="btn btn-secondary btn-sm">Ouvrir l’Album</a>
+        </div>
+        <div id="album-invites-list" class="stack"></div>
+        <form id="album-invite-form" class="subcard form-grid">
+          <label>Nom du lien <input id="adm-inv-label" required placeholder="Papi & Mamie Lyon" /></label>
+          <label>Nom affiché <input id="adm-inv-guest" placeholder="Mamie" /></label>
+          <label class="span-2">Rôle
+            <select id="adm-inv-role">
+              <option value="viewer">Lecteur (voir, commenter, télécharger)</option>
+              <option value="contributor">Contributeur (peut aussi ajouter)</option>
+              <option value="parent">Parent (accès complet)</option>
+            </select>
+          </label>
+          <div class="span-2">
+            <span class="small" style="font-weight:600; display:block; margin-bottom:4px">Groupes visibles</span>
+            <div id="adm-inv-groups" class="chips"></div>
+          </div>
+          <div class="span-2">
+            <button type="submit" class="btn btn-primary">Générer un lien d’invitation</button>
+          </div>
+        </form>
+        <div id="adm-inv-qr-panel" class="qr-card" hidden>
+          <h3 id="adm-inv-qr-title">Lien privé</h3>
+          <img id="adm-inv-qr-image" alt="QR code d’invitation Album" />
+          <div class="copy-row">
+            <input id="adm-inv-qr-link" readonly />
+            <button id="adm-inv-copy-btn" type="button" class="btn btn-secondary">Copier</button>
+          </div>
+        </div>
+      </section>
 
       <section class="panel">
         <h2>Activité récente</h2>
