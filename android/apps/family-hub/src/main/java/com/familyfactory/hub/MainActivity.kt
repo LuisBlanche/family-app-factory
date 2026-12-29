@@ -117,7 +117,7 @@ private fun FamilyHubApp(
                 apps = res.apps
                 quota = res.device
             }.onFailure { err ->
-                errorMsg = err.message ?: "Could not load family catalog."
+                errorMsg = err.message ?: "Impossible de charger le catalogue familial."
             }
         }
     }
@@ -125,12 +125,12 @@ private fun FamilyHubApp(
     fun applyPairUri(raw: String) {
         val parsed = FamilyAuthContract.parsePairingUri(raw)
         if (parsed == null) {
-            errorMsg = "Invalid pairing link. Please scan the QR code from your Family App Factory console."
+            errorMsg = "Lien d’association invalide. Scannez le QR code depuis la console familiale."
             return
         }
         authStore.save(parsed)
         credentials = parsed
-        statusMsg = "Paired for ${parsed.memberName}!"
+        statusMsg = "Associé pour ${parsed.memberName} !"
         selectedTab = 0
         refreshCatalog(parsed)
     }
@@ -156,7 +156,7 @@ private fun FamilyHubApp(
                     TopAppBar(
                         title = { Text("${applet.iconEmoji} ${applet.name}") },
                         navigationIcon = {
-                            TextButton(onClick = { activeApplet = null }) { Text("Back") }
+                            TextButton(onClick = { activeApplet = null }) { Text("Retour") }
                         },
                     )
                 }
@@ -175,9 +175,9 @@ private fun FamilyHubApp(
                         } else null
 
                         if (!imgBase64.isNullOrBlank()) {
-                            gateway.askVision(activeCreds, applet.slug, prompt, imgBase64)
+                            gateway.askVision(activeCreds, applet.slug, prompt, imgBase64, language = "French")
                         } else {
-                            gateway.askVoice(activeCreds, applet.slug, prompt)
+                            gateway.askVoice(activeCreds, applet.slug, prompt, language = "French")
                         }
                     },
                 )
@@ -189,7 +189,7 @@ private fun FamilyHubApp(
                         title = { Text("🏠 Family Hub") },
                         actions = {
                             if (credentials != null) {
-                                TextButton(onClick = { refreshCatalog() }) { Text("Refresh") }
+                                TextButton(onClick = { refreshCatalog() }) { Text("Actualiser") }
                             }
                         },
                     )
@@ -212,7 +212,7 @@ private fun FamilyHubApp(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
                             icon = { Text("🔑") },
-                            label = { Text("Setup") },
+                            label = { Text("Configuration") },
                         )
                     }
                 },
@@ -241,9 +241,9 @@ private fun FamilyHubApp(
                         0 -> {
                             val applets = apps.filter { it.deliveryMode != "apk" }
                             if (credentials == null) {
-                                EmptyCard("Pair this phone first in the Setup tab to unlock instant family applets.")
+                                EmptyCard("Associez d’abord ce téléphone dans l’onglet Configuration pour accéder aux applets.")
                             } else if (applets.isEmpty()) {
-                                EmptyCard("No instant applets yet. Add one in the Family App Factory console and tap Refresh.")
+                                EmptyCard("Aucun applet instantané pour le moment. Ajoutez-en un dans la console puis appuyez sur Actualiser.")
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     items(applets, key = { it.slug }) { item ->
@@ -258,7 +258,7 @@ private fun FamilyHubApp(
                                                     onClick = { activeApplet = item },
                                                     modifier = Modifier.fillMaxWidth(),
                                                 ) {
-                                                    Text("Open Applet")
+                                                    Text("Ouvrir l’applet")
                                                 }
                                             }
                                         }
@@ -270,9 +270,9 @@ private fun FamilyHubApp(
                         1 -> {
                             val apkApps = apps.filter { it.deliveryMode == "apk" }
                             if (credentials == null) {
-                                EmptyCard("Pair this phone first in the Setup tab to install family apps.")
+                                EmptyCard("Associez d’abord ce téléphone dans l’onglet Configuration pour installer les apps familiales.")
                             } else if (apkApps.isEmpty()) {
-                                EmptyCard("No standalone apps published yet.")
+                                EmptyCard("Aucune application installable publiée pour le moment.")
                             } else {
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     items(apkApps, key = { it.slug }) { item ->
@@ -307,7 +307,7 @@ private fun FamilyHubApp(
                                                             onClick = { ApkInstaller.openApp(context, item.packageName) },
                                                             modifier = Modifier.weight(1f),
                                                         ) {
-                                                            Text("Open")
+                                                            Text("Ouvrir")
                                                         }
                                                     }
                                                     if ((!isInstalled || needsUpdate) && item.apkDownloadUrl.isNotBlank()) {
@@ -328,14 +328,14 @@ private fun FamilyHubApp(
                                                                         )
                                                                         ApkInstaller.launchInstall(context, file)
                                                                     }.onFailure { err ->
-                                                                        errorMsg = err.message ?: "Install failed."
+                                                                        errorMsg = err.message ?: "Échec de l’installation."
                                                                     }
                                                                     downloadingSlug = null
                                                                 }
                                                             },
                                                             modifier = Modifier.weight(1f),
                                                         ) {
-                                                            Text(if (needsUpdate) "Update" else "Install")
+                                                            Text(if (needsUpdate) "Mettre à jour" else "Installer")
                                                         }
                                                     }
                                                 }
@@ -356,7 +356,7 @@ private fun FamilyHubApp(
                                     credentials = null
                                     apps = emptyList()
                                     quota = null
-                                    statusMsg = "Phone unpaired."
+                                    statusMsg = "Téléphone dissocié."
                                 },
                             )
                         }
@@ -391,21 +391,21 @@ private fun PairingTab(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (credentials != null) "Paired as ${credentials.memberName}" else "Not paired yet",
+                    text = if (credentials != null) "Associé : ${credentials.memberName}" else "Non associé",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 if (credentials != null) {
                     Text(credentials.gatewayUrl, style = MaterialTheme.typography.bodyMedium)
                     quota?.let {
                         Text(
-                            "Remaining today: ${it.remainingToday} / ${it.dailyLimit} requests",
+                            "Restant aujourd’hui : ${it.remainingToday} / ${it.dailyLimit} requêtes IA",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    OutlinedButton(onClick = onUnpair) { Text("Unpair Phone") }
+                    OutlinedButton(onClick = onUnpair) { Text("Dissocier ce téléphone") }
                 } else {
                     Text(
-                        "Scan the pairing QR code from your Family App Factory console once. Every future family app you install will share access automatically.",
+                        "Scannez une seule fois le QR code d’association depuis la console familiale. Toutes les futures applications partageront l’accès automatiquement.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -415,7 +415,7 @@ private fun PairingTab(
         Button(
             onClick = {
                 val opts = ScanOptions().apply {
-                    setPrompt("Point camera at the Family Pairing QR code")
+                    setPrompt("Visez le QR code d’association familiale")
                     setBeepEnabled(false)
                     setOrientationLocked(true)
                 }
@@ -423,13 +423,13 @@ private fun PairingTab(
             },
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
-            Text("Scan Pairing QR Code")
+            Text("Scanner le QR d’association")
         }
 
         OutlinedTextField(
             value = manualLink,
             onValueChange = { manualLink = it },
-            label = { Text("Or paste familyhub://pair link") },
+            label = { Text("Ou collez le lien familyhub://pair") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
@@ -437,7 +437,7 @@ private fun PairingTab(
             onClick = { if (manualLink.isNotBlank()) onPairUri(manualLink) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Connect with Link")
+            Text("Connecter avec le lien")
         }
     }
 }

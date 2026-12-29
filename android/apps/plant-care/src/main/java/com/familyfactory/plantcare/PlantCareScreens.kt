@@ -74,8 +74,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val DEFAULT_ROOMS = listOf("Living Room", "Kitchen", "Bedroom", "Bathroom", "Balcony", "Garden")
-private val SYMPTOM_CHIPS = listOf("Yellow leaves", "Brown crispy tips", "Drooping / wilting", "Spots or pests", "Mold / wet soil")
+private val DEFAULT_ROOMS = listOf("Salon", "Cuisine", "Chambre", "Salle de bain", "Balcon", "Jardin")
+private val SYMPTOM_CHIPS = listOf("Feuilles jaunes", "Pointes brunes/sèches", "Feuilles tombantes", "Taches ou parasites", "Terreau trop humide")
 
 @Composable
 fun PlantHomeScreen(
@@ -90,12 +90,12 @@ fun PlantHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var selectedRoom by remember { mutableStateOf("All") }
+    var selectedRoom by remember { mutableStateOf("Toutes") }
     val rooms = remember(plants) {
-        listOf("All") + plants.map { it.groupName.ifBlank { "Home" } }.distinct().sorted()
+        listOf("Toutes") + plants.map { it.groupName.ifBlank { "Maison" } }.distinct().sorted()
     }
     val visiblePlants = remember(plants, selectedRoom) {
-        if (selectedRoom == "All") plants else plants.filter { it.groupName.ifBlank { "Home" } == selectedRoom }
+        if (selectedRoom == "Toutes") plants else plants.filter { it.groupName.ifBlank { "Maison" } == selectedRoom }
     }
     val dueCount = remember(plants) { plants.count { it.nextDueAtMs > 0L && daysUntilDue(it.nextDueAtMs) <= 0 } }
 
@@ -116,20 +116,20 @@ fun PlantHomeScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = when {
-                            plants.isEmpty() -> "Welcome to your House Garden"
-                            dueCount == 0 -> "All house plants are happy!"
-                            dueCount == 1 -> "1 plant needs water today"
-                            else -> "$dueCount plants need water today"
+                            plants.isEmpty() -> "Bienvenue dans votre jardin d’intérieur"
+                            dueCount == 0 -> "Toutes les plantes sont en forme !"
+                            dueCount == 1 -> "1 plante a besoin d’eau aujourd’hui"
+                            else -> "$dueCount plantes ont besoin d’eau aujourd’hui"
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        text = "${plants.size} registered · shared live across your family phones",
+                        text = "${plants.size} enregistrée${if (plants.size > 1) "s" else ""} · synchronisées sur tous les téléphones",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onAddPlant, modifier = Modifier.weight(1f)) {
-                            Text("+ Add Plant")
+                            Text("+ Ajouter")
                         }
                         OutlinedButton(
                             onClick = {
@@ -145,7 +145,7 @@ fun PlantHomeScreen(
                                 }
                             },
                         ) {
-                            Text("🔔 Reminders")
+                            Text("🔔 Rappels")
                         }
                     }
                 }
@@ -182,20 +182,20 @@ fun PlantHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 12.dp))
-                    Text("Loading house plants…")
+                    Text("Chargement des plantes…")
                 }
             }
         } else if (visiblePlants.isEmpty()) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No plants registered yet", style = MaterialTheme.typography.titleMedium)
+                        Text("Aucune plante enregistrée", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Snap a photo of any plant in your home. AI will identify it, suggest watering & light care, and track it for the whole family.",
+                            "Prenez en photo n’importe quelle plante de la maison. L’IA l’identifie, conseille l’arrosage et la suit pour toute la famille.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Button(onClick = onAddPlant, modifier = Modifier.fillMaxWidth()) {
-                            Text("📸 Add Your First Plant")
+                            Text("📸 Ajouter ma première plante")
                         }
                     }
                 }
@@ -251,21 +251,21 @@ fun PlantHomeScreen(
                             ) {
                                 Column {
                                     Text(
-                                        "${plant.groupName.ifBlank { "Home" }} · $dueLabel",
+                                        "${plant.groupName.ifBlank { "Maison" }} · $dueLabel",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (dueDays <= 0) CautionFg else MaterialTheme.colorScheme.onSurface,
                                         fontWeight = if (dueDays <= 0) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                     if (plant.lastActionBy.isNotBlank() && plant.lastActionAtMs > 0L) {
                                         Text(
-                                            "Last watered ${formatShortDate(plant.lastActionAtMs)} by ${plant.lastActionBy}",
+                                            "Arrosée le ${formatShortDate(plant.lastActionAtMs)} par ${plant.lastActionBy}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                                 OutlinedButton(onClick = { onWaterPlant(plant) }) {
-                                    Text("💧 Water")
+                                    Text("💧 Arroser")
                                 }
                             }
                         }
@@ -292,7 +292,7 @@ fun AddPlantScreen(
     var photoUri by remember(initialPhotoUri) { mutableStateOf(initialPhotoUri) }
     var nickname by remember { mutableStateOf("") }
     var scientificName by remember { mutableStateOf("") }
-    var room by remember { mutableStateOf("Living Room") }
+    var room by remember { mutableStateOf("Salon") }
     var wateringDaysText by remember { mutableStateOf("7") }
     var lightLevel by remember { mutableStateOf("") }
     var humidityTip by remember { mutableStateOf("") }
@@ -322,13 +322,13 @@ fun AddPlantScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Register a House Plant", style = MaterialTheme.typography.headlineSmall)
+        Text("Enregistrer une plante", style = MaterialTheme.typography.headlineSmall)
         CapturePhotoRow(onPhotoPicked = { photoUri = it }, onError = { errorMsg = it })
 
         if (previewBitmap != null) {
             Image(
                 bitmap = previewBitmap,
-                contentDescription = "New plant photo",
+                contentDescription = "Photo de la plante",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -346,7 +346,7 @@ fun AddPlantScreen(
                             runCatching { ImageCompressor.compressUriToBase64Jpeg(context, targetUri) }.getOrNull()
                         }
                         if (b64.isNullOrBlank()) {
-                            errorMsg = "Could not process selected photo."
+                            errorMsg = "Impossible de lire la photo sélectionnée."
                             isIdentifying = false
                             return@launch
                         }
@@ -355,8 +355,9 @@ fun AddPlantScreen(
                             StructuredTaskRequest(
                                 appSlug = "plant-care",
                                 task = "identify-plant",
-                                prompt = "Identify this houseplant and provide practical family care instructions.",
+                                prompt = "Identifie cette plante d’intérieur et donne des conseils d’entretien pratiques en français.",
                                 imageBase64 = b64,
+                                language = "French",
                             ),
                         ).onSuccess { res ->
                             val id = PlantJson.parseIdentification(res.data)
@@ -370,7 +371,7 @@ fun AddPlantScreen(
                             careSummary = id.careSummary
                             spokenGuide = res.spokenText.ifBlank { id.spokenText }.ifBlank { id.careSummary }
                         }.onFailure { err ->
-                            errorMsg = err.message ?: "Could not identify plant."
+                            errorMsg = err.message ?: "Impossible d’identifier la plante."
                         }
                         isIdentifying = false
                     }
@@ -379,9 +380,9 @@ fun AddPlantScreen(
             ) {
                 if (isIdentifying) {
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
-                    Text("Identifying plant…")
+                    Text("Identification en cours…")
                 } else {
-                    Text("✨ Identify Plant with AI")
+                    Text("✨ Identifier avec l’IA")
                 }
             }
         }
@@ -393,47 +394,47 @@ fun AddPlantScreen(
         OutlinedTextField(
             value = nickname,
             onValueChange = { nickname = it },
-            label = { Text("Plant Name / Nickname *") },
+            label = { Text("Nom / surnom de la plante *") },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = scientificName,
             onValueChange = { scientificName = it },
-            label = { Text("Species (scientific name)") },
+            label = { Text("Espèce (nom scientifique)") },
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Text("Room", style = MaterialTheme.typography.labelLarge)
+        Text("Pièce", style = MaterialTheme.typography.labelLarge)
         FamilyFilterChips(options = DEFAULT_ROOMS, selected = room, onSelect = { room = it })
 
         OutlinedTextField(
             value = wateringDaysText,
             onValueChange = { wateringDaysText = it.filter { ch -> ch.isDigit() }.take(3) },
-            label = { Text("Water every N days") },
+            label = { Text("Arroser tous les N jours") },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = lightLevel,
             onValueChange = { lightLevel = it },
-            label = { Text("Light Needs") },
+            label = { Text("Lumière") },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = petSafety,
             onValueChange = { petSafety = it },
-            label = { Text("Pet Safety") },
+            label = { Text("Sécurité animaux") },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = humidityTip,
             onValueChange = { humidityTip = it },
-            label = { Text("Humidity Tip") },
+            label = { Text("Humidité") },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = careSummary,
             onValueChange = { careSummary = it },
-            label = { Text("Care Notes") },
+            label = { Text("Notes d’entretien") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
@@ -477,7 +478,7 @@ fun AddPlantScreen(
                     ).onSuccess { saved ->
                         onSaved(saved)
                     }.onFailure { err ->
-                        errorMsg = err.message ?: "Could not save plant."
+                        errorMsg = err.message ?: "Impossible d’enregistrer la plante."
                     }
                     isSaving = false
                 }
@@ -486,9 +487,9 @@ fun AddPlantScreen(
         ) {
             if (isSaving) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
-                Text("Saving…")
+                Text("Enregistrement…")
             } else {
-                Text("Save Plant to House")
+                Text("Enregistrer la plante")
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -512,13 +513,13 @@ fun PlantDetailScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Remove ${plant.title}?") },
-            text = { Text("This removes the plant and its photo history for everyone in the family.") },
+            title = { Text("Supprimer ${plant.title} ?") },
+            text = { Text("Cette plante et son historique photo seront retirés pour toute la famille.") },
             confirmButton = {
-                TextButton(onClick = { showDeleteDialog = false; onDelete() }) { Text("Delete") }
+                TextButton(onClick = { showDeleteDialog = false; onDelete() }) { Text("Supprimer") }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Annuler") }
             },
         )
     }
@@ -547,7 +548,7 @@ fun PlantDetailScreen(
                         Text(plant.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
-                        "${plant.groupName.ifBlank { "Home" }} · ${formatWateringDueLabel(plant.nextDueAtMs)}",
+                        "${plant.groupName.ifBlank { "Maison" }} · ${formatWateringDueLabel(plant.nextDueAtMs)}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -561,10 +562,10 @@ fun PlantDetailScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = onWater, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text("💧 Mark Watered")
+                    Text("💧 Marquer arrosée")
                 }
                 OutlinedButton(onClick = onDiagnose, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text("🩺 Health Check")
+                    Text("🩺 Bilan santé")
                 }
             }
         }
@@ -582,11 +583,12 @@ fun PlantDetailScreen(
             val summary = plant.data["careSummary"].orEmpty()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Care Guide", style = MaterialTheme.typography.titleMedium)
-                    Text("Watering: Every ${plant.scheduleIntervalDays.coerceAtLeast(1)} days", style = MaterialTheme.typography.bodyMedium)
-                    if (light.isNotBlank()) Text("Light: $light", style = MaterialTheme.typography.bodyMedium)
-                    if (humidity.isNotBlank()) Text("Humidity: $humidity", style = MaterialTheme.typography.bodyMedium)
-                    if (pet.isNotBlank()) Text("Pet safety: $pet", style = MaterialTheme.typography.bodyMedium)
+                    Text("Fiche d’entretien", style = MaterialTheme.typography.titleMedium)
+                    val every = plant.scheduleIntervalDays.coerceAtLeast(1)
+                    Text("Arrosage : tous les $every jour${if (every > 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium)
+                    if (light.isNotBlank()) Text("Lumière : $light", style = MaterialTheme.typography.bodyMedium)
+                    if (humidity.isNotBlank()) Text("Humidité : $humidity", style = MaterialTheme.typography.bodyMedium)
+                    if (pet.isNotBlank()) Text("Animaux : $pet", style = MaterialTheme.typography.bodyMedium)
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
                         Text(summary, style = MaterialTheme.typography.bodyMedium)
@@ -596,12 +598,12 @@ fun PlantDetailScreen(
             }
         }
         item {
-            Text("Photo & Care Timeline", style = MaterialTheme.typography.titleLarge)
+            Text("Historique & photos", style = MaterialTheme.typography.titleLarge)
         }
         if (isLoadingEvents && events.isEmpty()) {
             item { CircularProgressIndicator(strokeWidth = 2.dp) }
         } else if (events.isEmpty()) {
-            item { Text("No checkups logged yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Aucun suivi enregistré pour le moment.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             items(events, key = { it.id }) { event ->
                 FamilyEventCard(event = event)
@@ -612,7 +614,7 @@ fun PlantDetailScreen(
                 onClick = { showDeleteDialog = true },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             ) {
-                Text("Delete Plant")
+                Text("Supprimer la plante")
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -657,9 +659,9 @@ fun DiagnosePlantScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Health Check: ${plant.title}", style = MaterialTheme.typography.headlineSmall)
+        Text("Bilan santé : ${plant.title}", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Take a photo of the affected leaves or soil. AI checks your plant's species, room, and watering history.",
+            "Photographiez les feuilles abîmées ou le terreau. L’IA tient compte de l’espèce, de la pièce et des derniers arrosages.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -667,13 +669,13 @@ fun DiagnosePlantScreen(
         CapturePhotoRow(
             onPhotoPicked = { photoUri = it },
             onError = { errorMsg = it },
-            takeLabel = "Snap Problem",
+            takeLabel = "Photo du problème",
         )
 
         if (previewBitmap != null) {
             Image(
                 bitmap = previewBitmap,
-                contentDescription = "Problem photo",
+                contentDescription = "Photo du symptôme",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -691,13 +693,13 @@ fun DiagnosePlantScreen(
         PushToTalkButton(
             onTranscript = { spoken -> symptomText = spoken },
             onUnavailable = { msg -> errorMsg = msg },
-            label = "Describe Problem by Voice",
+            label = "Décrire à la voix",
         )
 
         OutlinedTextField(
             value = symptomText,
             onValueChange = { symptomText = it },
-            label = { Text("What looks wrong?") },
+            label = { Text("Que remarquez-vous ?") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
@@ -737,17 +739,18 @@ fun DiagnosePlantScreen(
                         StructuredTaskRequest(
                             appSlug = "plant-care",
                             task = "diagnose-plant",
-                            prompt = symptomText.ifBlank { "Please inspect this photo and explain what might be wrong with my plant." },
+                            prompt = symptomText.ifBlank { "Observe cette photo et explique en français ce qui ne va pas avec cette plante." },
                             imageBase64 = imgB64,
                             context = ctxMap,
+                            language = "French",
                         ),
                     ).onSuccess { res ->
                         val diag = PlantJson.parseDiagnosis(res.data)
                         diagnosis = diag
 
                         val bullets = buildList {
-                            diag.immediateActions.forEach { add("Do: $it") }
-                            diag.whatToAvoid.forEach { add("Avoid: $it") }
+                            diag.immediateActions.forEach { add("À faire : $it") }
+                            diag.whatToAvoid.forEach { add("À éviter : $it") }
                         }
                         api.createEvent(
                             credentials,
@@ -767,7 +770,7 @@ fun DiagnosePlantScreen(
                             savedNotice = true
                         }
                     }.onFailure { err ->
-                        errorMsg = err.message ?: "Could not diagnose plant."
+                        errorMsg = err.message ?: "Impossible d’analyser la plante."
                     }
                     isDiagnosing = false
                 }
@@ -776,9 +779,9 @@ fun DiagnosePlantScreen(
         ) {
             if (isDiagnosing) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
-                Text("Analyzing…")
+                Text("Analyse en cours…")
             } else {
-                Text("🩺 Diagnose Plant")
+                Text("🩺 Diagnostiquer")
             }
         }
 
@@ -802,13 +805,13 @@ fun DiagnosePlantScreen(
                             tone = statusToneFromKey(diag.healthStatus),
                         )
                     }
-                    Text("Likely cause (${diag.confidence} confidence): ${diag.likelyCause}", style = MaterialTheme.typography.bodyLarge)
+                    Text("Cause probable (confiance : ${diag.confidence}) : ${diag.likelyCause}", style = MaterialTheme.typography.bodyLarge)
                     if (diag.immediateActions.isNotEmpty()) {
-                        Text("What to do now:", style = MaterialTheme.typography.titleMedium)
+                        Text("À faire maintenant :", style = MaterialTheme.typography.titleMedium)
                         diag.immediateActions.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                     }
                     if (diag.whatToAvoid.isNotEmpty()) {
-                        Text("What to avoid:", style = MaterialTheme.typography.titleMedium)
+                        Text("À éviter :", style = MaterialTheme.typography.titleMedium)
                         diag.whatToAvoid.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                     }
                     if (diag.warning.isNotBlank()) {
@@ -818,10 +821,10 @@ fun DiagnosePlantScreen(
                     }
                     TtsReadbackBar(spokenText = diag.spokenText.ifBlank { diag.likelyCause }, controller = tts)
                     if (savedNotice) {
-                        FamilyStatusBadge(label = "Saved to plant timeline", tone = StatusTone.INFO)
+                        FamilyStatusBadge(label = "Ajouté à l’historique", tone = StatusTone.INFO)
                     }
                     Button(onClick = onSaved, modifier = Modifier.fillMaxWidth()) {
-                        Text("Back to Plant Timeline")
+                        Text("Retour à l’historique")
                     }
                 }
             }

@@ -13,7 +13,7 @@ import kotlin.math.ceil
 data class PlantIdentification(
     val commonName: String = "",
     val scientificName: String = "",
-    val suggestedRoom: String = "Living Room",
+    val suggestedRoom: String = "Salon",
     val lightLevel: String = "",
     val wateringIntervalDays: Int = 7,
     val humidityTip: String = "",
@@ -25,9 +25,9 @@ data class PlantIdentification(
 @Serializable
 data class PlantDiagnosis(
     val healthStatus: String = "needs_attention",
-    val headline: String = "Plant Health Check",
+    val headline: String = "Bilan santé",
     val likelyCause: String = "",
-    val confidence: String = "Medium",
+    val confidence: String = "Moyenne",
     val immediateActions: List<String> = emptyList(),
     val whatToAvoid: List<String> = emptyList(),
     val followUpDays: Int = 3,
@@ -40,11 +40,11 @@ object PlantJson {
 
     fun parseIdentification(obj: JsonObject): PlantIdentification =
         runCatching { json.decodeFromJsonElement<PlantIdentification>(obj) }
-            .getOrElse { PlantIdentification(commonName = "Houseplant", careSummary = obj.toString()) }
+            .getOrElse { PlantIdentification(commonName = "Plante d’intérieur", careSummary = obj.toString()) }
 
     fun parseDiagnosis(obj: JsonObject): PlantDiagnosis =
         runCatching { json.decodeFromJsonElement<PlantDiagnosis>(obj) }
-            .getOrElse { PlantDiagnosis(headline = "Health Check", likelyCause = obj.toString()) }
+            .getOrElse { PlantDiagnosis(headline = "Bilan santé", likelyCause = obj.toString()) }
 }
 
 fun daysUntilDue(nextDueAtMs: Long, nowMs: Long = System.currentTimeMillis()): Int {
@@ -54,17 +54,17 @@ fun daysUntilDue(nextDueAtMs: Long, nowMs: Long = System.currentTimeMillis()): I
 }
 
 fun formatWateringDueLabel(nextDueAtMs: Long): String {
-    if (nextDueAtMs <= 0L) return "No schedule"
+    if (nextDueAtMs <= 0L) return "Aucun rappel"
     val days = daysUntilDue(nextDueAtMs)
     return when {
-        days < 0 -> "Overdue by ${-days}d"
-        days == 0 -> "Water today"
-        days == 1 -> "Water tomorrow"
-        else -> "Water in ${days}d"
+        days < 0 -> "En retard de ${-days} j"
+        days == 0 -> "Arroser aujourd’hui"
+        days == 1 -> "Arroser demain"
+        else -> "Dans ${days} j"
     }
 }
 
 fun formatShortDate(epochMs: Long): String {
     if (epochMs <= 0L) return "—"
-    return SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(epochMs))
+    return SimpleDateFormat("d MMM", Locale.FRENCH).format(Date(epochMs))
 }

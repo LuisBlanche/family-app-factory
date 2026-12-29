@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 if (credentials == null) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
-                            Text("Open Family Hub to pair this phone first.", style = MaterialTheme.typography.titleLarge)
+                            Text("Ouvrez Family Hub pour associer ce téléphone d’abord.", style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 } else {
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                         topBar = {
                             TopAppBar(
                                 title = { Text("{{APP_EMOJI}} {{APP_NAME}}") },
-                                actions = { TextButton(onClick = { refresh() }) { Text("Refresh") } },
+                                actions = { TextButton(onClick = { refresh() }) { Text("Actualiser") } },
                             )
                         }
                     ) { padding ->
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                                     OutlinedTextField(
                                         value = newTitle,
                                         onValueChange = { newTitle = it },
-                                        label = { Text("Add new item") },
+                                        label = { Text("Ajouter un élément") },
                                         modifier = Modifier.weight(1f),
                                     )
                                     Button(onClick = {
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                                                     refresh()
                                                 }
                                         }
-                                    }) { Text("Add") }
+                                    }) { Text("Ajouter") }
                                 }
                             }
                             items(items, key = { it.id }) { item ->

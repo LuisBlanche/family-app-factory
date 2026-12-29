@@ -105,10 +105,10 @@ function cmdCreate(args) {
   const appName = flags.name || slug.replaceAll('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const emoji = flags.emoji || '✨';
   const accentHex = flags.accent || '#0F766E';
-  const subtitle = flags.subtitle || 'Snap a photo or ask out loud';
+  const subtitle = flags.subtitle || 'Prenez une photo ou posez votre question à voix haute';
   const pkgSuffix = slug.replaceAll('-', '');
   const packageName = `com.familyfactory.${pkgSuffix}`;
-  const prompts = (flags.prompts || 'Explain simply,Summarize,Step-by-step help')
+  const prompts = (flags.prompts || 'Expliquer simplement,Résumer,Aide étape par étape')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);

@@ -50,9 +50,9 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(20.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text("Pair via Family Hub", style = MaterialTheme.typography.headlineSmall)
+                                    Text("Associer via Family Hub", style = MaterialTheme.typography.headlineSmall)
                                     Text(
-                                        "Open Family Hub and scan your family pairing QR code once. Snap Helper will connect automatically with no login.",
+                                        "Ouvrez Family Hub et scannez votre QR code familial une seule fois. Aide Photo se connectera automatiquement.",
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
                                     Button(
@@ -62,20 +62,20 @@ class MainActivity : ComponentActivity() {
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Open Family Hub")
+                                        Text("Ouvrir Family Hub")
                                     }
                                 }
                             }
                         }
                     } else {
                         SnapAndAskScreen(
-                            appTitle = "📷 Snap Helper",
-                            subtitle = "Snap a label, letter, plant, or appliance — or ask out loud",
+                            appTitle = "📷 Aide Photo",
+                            subtitle = "Prenez une étiquette, un courrier, une plante ou un appareil en photo — ou parlez",
                             quickPrompts = listOf(
-                                "Explain simply",
-                                "Translate & summarize",
-                                "What is this?",
-                                "Step-by-step help",
+                                "Expliquer simplement",
+                                "Traduire & résumer",
+                                "Qu’est-ce que c’est ?",
+                                "Aide étape par étape",
                             ),
                             initialImageUri = sharedImageUri,
                             onSubmit = { prompt, uri ->
@@ -86,9 +86,9 @@ class MainActivity : ComponentActivity() {
                                 } else null
 
                                 if (!imgBase64.isNullOrBlank()) {
-                                    gateway.askVision(credentials, "snap-helper", prompt, imgBase64)
+                                    gateway.askVision(credentials, "snap-helper", prompt, imgBase64, language = "French")
                                 } else {
-                                    gateway.askVoice(credentials, "snap-helper", prompt)
+                                    gateway.askVoice(credentials, "snap-helper", prompt, language = "French")
                                 }
                             },
                         )

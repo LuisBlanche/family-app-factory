@@ -69,8 +69,8 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(20.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text("Pair via Family Hub", style = MaterialTheme.typography.headlineSmall)
-                                    Text("Open Family Hub and scan your family pairing QR code once to sync your house plants.")
+                                    Text("Associer via Family Hub", style = MaterialTheme.typography.headlineSmall)
+                                    Text("Ouvrez Family Hub et scannez votre QR code familial une seule fois pour synchroniser vos plantes.")
                                     Button(
                                         onClick = {
                                             packageManager.getLaunchIntentForPackage("com.familyfactory.hub")
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Open Family Hub")
+                                        Text("Ouvrir Family Hub")
                                     }
                                 }
                             }
@@ -129,7 +129,7 @@ private fun PlantCareApp(
             api.listItems(credentials, "plant-care").onSuccess {
                 plants = it
             }.onFailure { err ->
-                errorMsg = err.message ?: "Could not load house plants."
+                errorMsg = err.message ?: "Impossible de charger les plantes."
             }
             isLoadingPlants = false
         }
@@ -141,7 +141,7 @@ private fun PlantCareApp(
             api.listEvents(credentials, "plant-care", plantId).onSuccess {
                 events = it
             }.onFailure { err ->
-                errorMsg = err.message ?: "Could not load plant timeline."
+                errorMsg = err.message ?: "Impossible de charger l’historique."
             }
             isLoadingEvents = false
         }
@@ -157,14 +157,14 @@ private fun PlantCareApp(
                 UpdateItemRequest(action = "water"),
             ).onSuccess { updated ->
                 plants = plants.map { if (it.id == updated.id) updated else it }
-                statusMsg = "Marked ${updated.title} watered!"
+                statusMsg = "${updated.title} marquée arrosée !"
                 val r = route
                 if (r is PlantRoute.Detail && r.plant.id == updated.id) {
                     route = PlantRoute.Detail(updated)
                     loadEventsFor(updated.id)
                 }
             }.onFailure { err ->
-                errorMsg = err.message ?: "Could not mark watered."
+                errorMsg = err.message ?: "Impossible de mettre à jour l’arrosage."
             }
         }
     }
@@ -181,10 +181,10 @@ private fun PlantCareApp(
     }
 
     val titleText = when (val r = route) {
-        PlantRoute.Home -> "🌿 House Plants"
-        is PlantRoute.Add -> "Add Plant"
+        PlantRoute.Home -> "🌿 Mes Plantes"
+        is PlantRoute.Add -> "Ajouter une plante"
         is PlantRoute.Detail -> r.plant.title
-        is PlantRoute.Diagnose -> "Health Check"
+        is PlantRoute.Diagnose -> "Bilan santé"
     }
 
     Scaffold(
@@ -199,14 +199,14 @@ private fun PlantCareApp(
                                 else -> PlantRoute.Home
                             }
                         }) {
-                            Text("Back")
+                            Text("Retour")
                         }
                     }
                 },
                 actions = {
                     if (route is PlantRoute.Home) {
                         TextButton(onClick = { statusMsg = null; refreshPlants() }) {
-                            Text("Refresh")
+                            Text("Actualiser")
                         }
                     }
                 },
@@ -235,7 +235,7 @@ private fun PlantCareApp(
                 onEnableReminders = {
                     PlantReminderScheduler.scheduleDaily(context)
                     PlantReminderScheduler.checkNow(context)
-                    statusMsg = "Daily watering reminders turned on!"
+                    statusMsg = "Rappels quotidiens d’arrosage activés !"
                 },
                 modifier = Modifier.padding(padding),
             )
@@ -264,10 +264,10 @@ private fun PlantCareApp(
                     scope.launch {
                         api.deleteItem(credentials, "plant-care", r.plant.id).onSuccess {
                             plants = plants.filterNot { it.id == r.plant.id }
-                            statusMsg = "Removed ${r.plant.title}."
+                            statusMsg = "${r.plant.title} supprimée."
                             route = PlantRoute.Home
                         }.onFailure { err ->
-                            errorMsg = err.message ?: "Could not delete plant."
+                            errorMsg = err.message ?: "Impossible de supprimer la plante."
                         }
                     }
                 },

@@ -28,7 +28,7 @@ object FamilyAuthContract {
             if (uri.scheme != "familyhub" || uri.host != "pair") return null
             val url = uri.getQueryParameter("url")?.trim()?.trimEnd('/') ?: return null
             val token = uri.getQueryParameter("token")?.trim() ?: return null
-            val member = uri.getQueryParameter("member")?.trim().orEmpty().ifBlank { "Family Member" }
+            val member = uri.getQueryParameter("member")?.trim().orEmpty().ifBlank { "Membre de la famille" }
             if (url.isBlank() || token.length < 16) return null
             FamilyCredentials(gatewayUrl = url, deviceToken = token, memberName = member)
         }.getOrNull()
@@ -49,7 +49,7 @@ class FamilyAuthStore(context: Context) {
     fun load(): FamilyCredentials? {
         val url = prefs.getString(KEY_URL, null)?.takeIf { it.isNotBlank() } ?: return null
         val token = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
-        val member = prefs.getString(KEY_MEMBER, "Family Member") ?: "Family Member"
+        val member = prefs.getString(KEY_MEMBER, "Membre de la famille") ?: "Membre de la famille"
         return FamilyCredentials(gatewayUrl = url, deviceToken = token, memberName = member)
     }
 
@@ -128,7 +128,7 @@ class FamilyAuthClient(private val context: Context) {
                 if (urlIdx < 0 || tokenIdx < 0) return null
                 val url = cursor.getString(urlIdx)?.takeIf { it.isNotBlank() } ?: return null
                 val token = cursor.getString(tokenIdx)?.takeIf { it.isNotBlank() } ?: return null
-                val member = if (memberIdx >= 0) cursor.getString(memberIdx) ?: "Family Member" else "Family Member"
+                val member = if (memberIdx >= 0) cursor.getString(memberIdx) ?: "Membre de la famille" else "Membre de la famille"
                 FamilyCredentials(url, token, member)
             }
         }.getOrNull()

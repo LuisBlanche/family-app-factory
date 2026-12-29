@@ -37,20 +37,20 @@ class PlantReminderWorker(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Plant Watering Reminders",
+                "Rappels d’arrosage",
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Daily check for house plants that need watering."
+                description = "Vérification quotidienne des plantes qui ont besoin d’eau."
             }
             manager.createNotificationChannel(channel)
         }
 
         val names = duePlants.take(4).joinToString(", ") { it.title }
-        val extra = if (duePlants.size > 4) " +${duePlants.size - 4} more" else ""
+        val extra = if (duePlants.size > 4) " +${duePlants.size - 4} autres" else ""
         val title = if (duePlants.size == 1) {
-            "1 plant needs water today"
+            "1 plante a besoin d’eau aujourd’hui"
         } else {
-            "${duePlants.size} plants need water today"
+            "${duePlants.size} plantes ont besoin d’eau aujourd’hui"
         }
 
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {

@@ -114,7 +114,7 @@ data class StructuredTaskRequest(
     val mimeType: String = "image/jpeg",
     val context: Map<String, String> = emptyMap(),
     val schemaHint: String = "",
-    val language: String = "",
+    val language: String = "French",
 )
 
 @Serializable
@@ -258,10 +258,10 @@ class HouseholdApiClient(
                 val msg = runCatching { json.decodeFromString<HouseholdErrorBody>(raw).error }
                     .getOrNull()?.takeIf { it.isNotBlank() }
                     ?: when (res.code) {
-                        401 -> "Phone pairing expired. Please scan a new QR code in Family Hub."
-                        403 -> "Access was revoked by the family admin."
-                        429 -> "Daily AI limit reached. Try again tomorrow."
-                        else -> "Request failed (${res.code}). Please try again."
+                        401 -> "Association expirée. Scannez un nouveau QR code dans Family Hub."
+                        403 -> "Accès révoqué par l’administrateur familial."
+                        429 -> "Limite quotidienne atteinte. Réessayez demain."
+                        else -> "Échec de la requête (${res.code}). Veuillez réessayer."
                     }
                 throw IOException(msg)
             }

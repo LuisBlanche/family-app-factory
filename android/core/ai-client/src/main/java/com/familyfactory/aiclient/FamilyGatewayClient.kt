@@ -169,7 +169,7 @@ class FamilyGatewayClient(
         appSlug: String,
         prompt: String,
         imageBase64: String,
-        language: String = "",
+        language: String = "French",
     ): Result<StructuredAiResponse> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = json.encodeToString(
@@ -194,7 +194,7 @@ class FamilyGatewayClient(
         appSlug: String,
         transcript: String,
         imageBase64: String = "",
-        language: String = "",
+        language: String = "French",
     ): Result<StructuredAiResponse> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = json.encodeToString(
@@ -222,10 +222,10 @@ class FamilyGatewayClient(
                     .getOrNull()
                     ?.takeIf { it.isNotBlank() }
                     ?: when (res.code) {
-                        401 -> "Phone pairing expired. Please scan a new QR code in Family Hub."
-                        403 -> "Access was revoked by the family admin."
-                        429 -> "Daily request limit reached. Try again tomorrow."
-                        else -> "Could not connect (${res.code}). Please try again."
+                        401 -> "Association expirée. Scannez un nouveau QR code dans Family Hub."
+                        403 -> "Accès révoqué par l’administrateur familial."
+                        429 -> "Limite quotidienne atteinte. Réessayez demain."
+                        else -> "Connexion impossible (${res.code}). Veuillez réessayer."
                     }
                 throw IOException(msg)
             }

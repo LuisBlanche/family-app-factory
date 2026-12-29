@@ -61,10 +61,10 @@ fun statusToneFromKey(key: String): StatusTone = when (key.lowercase(Locale.ROOT
 }
 
 fun statusLabelFromKey(key: String): String = when (key.lowercase(Locale.ROOT)) {
-    "healthy" -> "Healthy"
-    "needs_attention" -> "Needs Attention"
-    "critical" -> "Needs Urgent Care"
-    else -> key.replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { "Update" }
+    "healthy" -> "En bonne santé"
+    "needs_attention" -> "À surveiller"
+    "critical" -> "Soins urgents"
+    else -> key.replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { "Mise à jour" }
 }
 
 @Composable
@@ -159,8 +159,8 @@ fun CapturePhotoRow(
     onPhotoPicked: (Uri) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
-    takeLabel: String = "Take Photo",
-    pickLabel: String = "Pick Photo",
+    takeLabel: String = "Prendre une photo",
+    pickLabel: String = "Galerie",
 ) {
     val context = LocalContext.current
     var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
@@ -178,7 +178,7 @@ fun CapturePhotoRow(
     }
 
     val cameraPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCamera() else onError("Camera permission is needed to take a photo.")
+        if (granted) launchCamera() else onError("L’autorisation appareil photo est nécessaire.")
     }
 
     val pickGallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -208,8 +208,8 @@ fun CapturePhotoRow(
 }
 
 fun formatEventTimestamp(epochMs: Long): String {
-    if (epochMs <= 0L) return "Just now"
-    val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+    if (epochMs <= 0L) return "À l’instant"
+    val fmt = SimpleDateFormat("d MMM, HH:mm", Locale.FRENCH)
     return fmt.format(Date(epochMs))
 }
 
@@ -232,7 +232,7 @@ fun FamilyEventCard(
                     Text(event.title, style = MaterialTheme.typography.titleMedium)
                     val meta = buildString {
                         append(formatEventTimestamp(event.createdAtMs))
-                        if (event.actorName.isNotBlank()) append(" · by ${event.actorName}")
+                        if (event.actorName.isNotBlank()) append(" · par ${event.actorName}")
                     }
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

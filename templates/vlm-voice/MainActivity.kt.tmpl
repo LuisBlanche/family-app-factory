@@ -50,8 +50,8 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(20.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text("Pair via Family Hub", style = MaterialTheme.typography.headlineSmall)
-                                    Text("Open Family Hub and scan your pairing QR code once to activate {{APP_NAME}}.")
+                                    Text("Associer via Family Hub", style = MaterialTheme.typography.headlineSmall)
+                                    Text("Ouvrez Family Hub et scannez votre QR code familial une seule fois pour activer {{APP_NAME}}.")
                                     Button(
                                         onClick = {
                                             packageManager.getLaunchIntentForPackage("com.familyfactory.hub")
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Open Family Hub")
+                                        Text("Ouvrir Family Hub")
                                     }
                                 }
                             }
@@ -78,9 +78,9 @@ class MainActivity : ComponentActivity() {
                                 } else null
 
                                 if (!imgBase64.isNullOrBlank()) {
-                                    gateway.askVision(credentials, "{{APP_SLUG}}", prompt, imgBase64)
+                                    gateway.askVision(credentials, "{{APP_SLUG}}", prompt, imgBase64, language = "French")
                                 } else {
-                                    gateway.askVoice(credentials, "{{APP_SLUG}}", prompt)
+                                    gateway.askVoice(credentials, "{{APP_SLUG}}", prompt, language = "French")
                                 }
                             },
                         )

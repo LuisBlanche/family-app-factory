@@ -45,7 +45,7 @@ object ApkInstaller {
         onProgress: (Float) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         if (downloadUrl.isBlank() || !downloadUrl.startsWith("https://")) {
-            throw IOException("This app does not have an HTTPS download link yet.")
+            throw IOException("Cette application n’a pas encore de lien HTTPS de téléchargement.")
         }
         val dir = File(context.cacheDir, "apks").apply { mkdirs() }
         val outFile = File(dir, "$slug.apk")
@@ -53,9 +53,9 @@ object ApkInstaller {
 
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) {
-                throw IOException("Download failed (HTTP ${res.code}).")
+                throw IOException("Échec du téléchargement (HTTP ${res.code}).")
             }
-            val body = res.body ?: throw IOException("Empty APK download.")
+            val body = res.body ?: throw IOException("Fichier APK vide.")
             val total = body.contentLength()
             val digest = MessageDigest.getInstance("SHA-256")
             var copied = 0L
@@ -80,7 +80,7 @@ object ApkInstaller {
                 val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!actualHex.equals(expectedSha256.trim(), ignoreCase = true)) {
                     outFile.delete()
-                    throw IOException("APK checksum mismatch. Download aborted for safety.")
+                    throw IOException("Empreinte APK invalide. Téléchargement annulé par sécurité.")
                 }
             }
         }

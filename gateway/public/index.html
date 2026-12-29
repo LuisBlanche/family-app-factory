@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Family App Factory</title>
+  <title>Fabrique d’Apps Familiales</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -11,15 +11,15 @@
     <div class="brand">
       <div class="brand-mark">🏠</div>
       <div>
-        <h1>Family App Factory</h1>
-        <p class="subtitle">Private Android apps, instant applets, and phone pairing</p>
+        <h1>Fabrique d’Apps Familiales</h1>
+        <p class="subtitle">Applications Android privées, applets instantanés et association des téléphones</p>
       </div>
     </div>
     <div class="auth-actions">
-      <a href="/install" class="btn btn-ghost">Phone Install Page</a>
+      <a href="/install" class="btn btn-ghost">Page d’installation</a>
       <span id="user-pill" class="pill pill-on" hidden></span>
-      <button id="signin-btn" class="btn btn-primary">Sign in with Google</button>
-      <button id="signout-btn" class="btn btn-ghost" hidden>Sign out</button>
+      <button id="signin-btn" class="btn btn-primary">Se connecter avec Google</button>
+      <button id="signout-btn" class="btn btn-ghost" hidden>Se déconnecter</button>
     </div>
   </header>
 
@@ -27,42 +27,42 @@
     <div id="status-banner" class="banner" role="alert" hidden></div>
 
     <div id="popup-fallback" class="banner banner-info" hidden>
-      Sign-in popups may be blocked inside embedded views.
-      <a id="open-browser-link" href="/" target="_blank" rel="noopener noreferrer"><strong>Open in Browser to Sign In</strong></a>
+      La fenêtre de connexion peut être bloquée dans une vue intégrée.
+      <a id="open-browser-link" href="/" target="_blank" rel="noopener noreferrer"><strong>Ouvrir dans le navigateur pour se connecter</strong></a>
     </div>
 
     <section class="stats-grid">
       <div class="stat-card">
-        <span class="stat-label">Catalog Apps &amp; Applets</span>
+        <span class="stat-label">Applications &amp; applets</span>
         <strong id="stat-apps" class="stat-value">0</strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">Active Family Phones</span>
+        <span class="stat-label">Téléphones actifs</span>
         <strong id="stat-phones" class="stat-value">0</strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">AI Model Routes</span>
+        <span class="stat-label">Routes IA</span>
         <strong id="stat-routes" class="stat-value">0</strong>
       </div>
     </section>
 
     <section id="signed-out-hero" class="hero-card">
-      <h2>Ship private AI helpers straight to your family's phones</h2>
+      <h2>Envoyez des assistants privés directement sur les téléphones de la famille</h2>
       <p>
-        Create photo &amp; voice helpers once, sign them with your single Family Key, and let everyone install or update them in one tap from <strong>Family Hub</strong>—no app store review required.
+        Créez vos applications photo et voix une seule fois, signez-les avec votre clé familiale, et installez ou mettez-les à jour en un clic depuis <strong>Family Hub</strong> — sans passer par le store public.
       </p>
       <div class="feature-row">
         <div class="mini-card">
-          <strong>1. Pair Once</strong>
-          <p>Scan a single QR code inside Family Hub. Every new app inherits access automatically.</p>
+          <strong>1. Associez une fois</strong>
+          <p>Scannez un seul QR code dans Family Hub. Chaque nouvelle application est prête automatiquement.</p>
         </div>
         <div class="mini-card">
-          <strong>2. Instant Applets</strong>
-          <p>Publish new photo or voice prompt tools immediately—zero APK download needed.</p>
+          <strong>2. Applets instantanés</strong>
+          <p>Publiez de nouveaux outils photo ou voix immédiatement — sans aucun téléchargement d’APK.</p>
         </div>
         <div class="mini-card">
-          <strong>3. Central Keys &amp; Quotas</strong>
-          <p>Swap AI models and cap daily requests per phone from one screen.</p>
+          <strong>3. Clés &amp; quotas centralisés</strong>
+          <p>Changez de modèle IA et limitez l’usage quotidien par téléphone depuis un seul écran.</p>
         </div>
       </div>
     </section>
@@ -71,39 +71,39 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2>Apps &amp; Instant Applets</h2>
-            <p class="muted">Manage standalone Android installs and zero-install applets inside Family Hub.</p>
+            <h2>Applications &amp; applets instantanés</h2>
+            <p class="muted">Gérez vos applications installables et vos applets instantanés dans Family Hub.</p>
           </div>
-          <button id="seed-btn" class="btn btn-secondary">Load Starter Catalog</button>
+          <button id="seed-btn" class="btn btn-secondary">Charger / mettre à jour le catalogue</button>
         </div>
 
         <div id="apps-list" class="cards-grid"></div>
 
         <div id="app-form-card" class="subcard">
-          <h3>Add or Update App / Applet</h3>
+          <h3>Ajouter ou modifier une application / applet</h3>
           <form id="app-form" class="form-grid">
-            <label>Slug <input id="app-slug" required pattern="[a-z0-9][a-z0-9-]*" placeholder="plant-buddy" /></label>
-            <label>Name <input id="app-name" required placeholder="Plant Buddy" /></label>
+            <label>Identifiant (slug) <input id="app-slug" required pattern="[a-z0-9][a-z0-9-]*" placeholder="mes-plantes" /></label>
+            <label>Nom <input id="app-name" required placeholder="Mes Plantes" /></label>
             <label>Emoji <input id="app-emoji" value="✨" /></label>
-            <label>Accent Color <input id="app-accent" value="#0F766E" pattern="#[0-9A-Fa-f]{6}" /></label>
-            <label>Delivery Mode
+            <label>Couleur d’accent <input id="app-accent" value="#0F766E" pattern="#[0-9A-Fa-f]{6}" /></label>
+            <label>Mode de livraison
               <select id="app-mode">
-                <option value="applet">Instant Applet (no install)</option>
-                <option value="apk">Standalone APK</option>
+                <option value="applet">Applet instantané (sans installation)</option>
+                <option value="apk">Application Android (APK)</option>
               </select>
             </label>
-            <label>Model Route <input id="app-model-alias" value="vision-default" /></label>
-            <label>Package Name <input id="app-package" placeholder="com.familyfactory.plantbuddy" /></label>
-            <label>Version Name <input id="app-version-name" value="1.0.0" /></label>
-            <label>Version Code <input id="app-version-code" type="number" min="1" value="1" /></label>
-            <label>APK Download URL <input id="app-apk-url" type="url" placeholder="https://github.com/..." /></label>
-            <label class="span-2">APK SHA-256 (optional) <input id="app-apk-sha" placeholder="64-character lowercase hex" /></label>
-            <label class="span-2">Description <input id="app-description" required placeholder="Short family-friendly summary" /></label>
-            <label class="span-2">Quick Prompt Chips (comma separated) <input id="app-quick-prompts" placeholder="Identify plant, Care tips, Watering schedule" /></label>
-            <label class="span-2">Assistant Instructions <textarea id="app-system-prompt" rows="3" required placeholder="Describe how the assistant should respond..."></textarea></label>
+            <label>Route IA <input id="app-model-alias" value="vision-default" /></label>
+            <label>Nom du paquet <input id="app-package" placeholder="com.familyfactory.plantcare" /></label>
+            <label>Version <input id="app-version-name" value="1.2.0" /></label>
+            <label>Code de version <input id="app-version-code" type="number" min="1" value="2" /></label>
+            <label>URL de téléchargement APK <input id="app-apk-url" type="url" placeholder="https://github.com/..." /></label>
+            <label class="span-2">Empreinte SHA-256 APK (optionnel) <input id="app-apk-sha" placeholder="64 caractères hexadécimaux en minuscules" /></label>
+            <label class="span-2">Description <input id="app-description" required placeholder="Résumé clair pour la famille" /></label>
+            <label class="span-2">Suggestions rapides (séparées par des virgules) <input id="app-quick-prompts" placeholder="Identifier la plante, Conseils d’arrosage, Feuilles jaunes" /></label>
+            <label class="span-2">Instructions de l’assistant <textarea id="app-system-prompt" rows="3" required placeholder="Expliquez comment l’assistant doit répondre en français…"></textarea></label>
             <div class="span-2 form-actions">
-              <button id="app-submit-btn" type="submit" class="btn btn-primary">Save App / Applet</button>
-              <button id="app-reset-btn" type="button" class="btn btn-ghost">Reset</button>
+              <button id="app-submit-btn" type="submit" class="btn btn-primary">Enregistrer</button>
+              <button id="app-reset-btn" type="button" class="btn btn-ghost">Réinitialiser</button>
             </div>
           </form>
         </div>
@@ -111,56 +111,56 @@
 
       <div class="two-col">
         <section class="panel">
-          <h2>Family Phones &amp; QR Pairing</h2>
-          <p class="muted">Each phone gets its own revocable token and daily request cap.</p>
+          <h2>Téléphones familiaux &amp; QR code</h2>
+          <p class="muted">Chaque téléphone possède son propre accès révocable et un quota quotidien.</p>
           <div id="devices-list" class="stack"></div>
 
           <form id="device-form" class="subcard form-grid">
-            <h3 class="span-2">Pair a New Phone</h3>
-            <label>Phone Label <input id="device-label" required placeholder="Mom's Pixel 8" /></label>
-            <label>Family Member <input id="device-member" placeholder="Mom" /></label>
-            <label class="span-2">Daily Request Limit <input id="device-limit" type="number" min="1" max="5000" value="100" /></label>
+            <h3 class="span-2">Associer un nouveau téléphone</h3>
+            <label>Nom du téléphone <input id="device-label" required placeholder="Pixel de Maman" /></label>
+            <label>Membre de la famille <input id="device-member" placeholder="Maman" /></label>
+            <label class="span-2">Limite quotidienne de requêtes IA <input id="device-limit" type="number" min="1" max="5000" value="100" /></label>
             <div class="span-2">
-              <button type="submit" class="btn btn-primary">Generate Pairing QR</button>
+              <button type="submit" class="btn btn-primary">Générer un QR d’association</button>
             </div>
           </form>
 
           <div id="qr-panel" class="qr-card" hidden>
-            <h3 id="qr-title">Scan to Pair</h3>
-            <img id="qr-image" alt="Family pairing QR code" />
+            <h3 id="qr-title">Scanner pour associer</h3>
+            <img id="qr-image" alt="QR code d’association familiale" />
             <div class="copy-row">
               <input id="qr-link" readonly />
-              <button id="copy-link-btn" type="button" class="btn btn-secondary">Copy</button>
+              <button id="copy-link-btn" type="button" class="btn btn-secondary">Copier</button>
             </div>
           </div>
         </section>
 
         <section class="panel">
-          <h2>AI Model Routing</h2>
-          <p class="muted">Switch models live for every family phone without rebuilding APKs.</p>
+          <h2>Routage des modèles IA</h2>
+          <p class="muted">Changez de modèle en direct pour toute la famille sans réinstaller les applications.</p>
           <div id="routes-list" class="stack"></div>
 
           <form id="route-form" class="subcard form-grid">
-            <h3 class="span-2">Update Route</h3>
+            <h3 class="span-2">Modifier une route</h3>
             <label>Alias <input id="route-alias" required value="vision-default" /></label>
-            <label>Provider
+            <label>Fournisseur
               <select id="route-provider">
                 <option value="gemini">Gemini</option>
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
-                <option value="demo">Demo Mode</option>
+                <option value="demo">Mode démo</option>
               </select>
             </label>
-            <label class="span-2">Model ID <input id="route-model-id" required value="gemini-flash-lite-latest" /></label>
-            <label>Max Tokens <input id="route-max-tokens" type="number" min="64" max="8192" value="900" /></label>
-            <label>Temperature <input id="route-temp" type="number" step="0.1" min="0" max="2" value="0.3" /></label>
+            <label class="span-2">ID du modèle <input id="route-model-id" required value="gemini-flash-lite-latest" /></label>
+            <label>Tokens max <input id="route-max-tokens" type="number" min="64" max="8192" value="900" /></label>
+            <label>Température <input id="route-temp" type="number" step="0.1" min="0" max="2" value="0.3" /></label>
             <div class="span-2">
-              <button type="submit" class="btn btn-primary">Save Route</button>
+              <button type="submit" class="btn btn-primary">Enregistrer la route</button>
             </div>
           </form>
 
           <form id="test-ai-form" class="subcard form-grid">
-            <h3 class="span-2">Quick Route Test</h3>
+            <h3 class="span-2">Test rapide</h3>
             <label>Route
               <select id="test-alias">
                 <option value="vision-default">vision-default</option>
@@ -168,9 +168,9 @@
                 <option value="text-default">text-default</option>
               </select>
             </label>
-            <label>Prompt <input id="test-prompt" value="Say hello and explain one helpful tip for today." /></label>
+            <label>Question <input id="test-prompt" value="Dis bonjour et donne une petite astuce utile pour aujourd’hui." /></label>
             <div class="span-2">
-              <button type="submit" class="btn btn-secondary">Send Test Request</button>
+              <button type="submit" class="btn btn-secondary">Envoyer un test</button>
             </div>
             <pre id="test-ai-output" class="code-out span-2"></pre>
           </form>
@@ -178,20 +178,20 @@
       </div>
 
       <section class="panel">
-        <h2>Recent Activity</h2>
+        <h2>Activité récente</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Phone</th>
+                <th>Date</th>
+                <th>Téléphone</th>
                 <th>App</th>
-                <th>Model</th>
-                <th>Status</th>
+                <th>Modèle</th>
+                <th>Statut</th>
               </tr>
             </thead>
             <tbody id="logs-body">
-              <tr><td colspan="5" class="muted">No requests yet.</td></tr>
+              <tr><td colspan="5" class="muted">Aucune requête pour le moment.</td></tr>
             </tbody>
           </table>
         </div>

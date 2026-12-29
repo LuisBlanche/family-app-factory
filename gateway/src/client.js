@@ -14,7 +14,6 @@ import {
   deleteDoc,
   query,
   where,
-  orderBy,
   limit,
   onSnapshot,
   serverTimestamp,
@@ -71,7 +70,7 @@ function handleFirestoreError(error, operationType, path) {
     },
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  showBanner(`Database error (${operationType} ${path}): ${errInfo.error}`, 'error');
+  showBanner(`Erreur base de données (${operationType} ${path}) : ${errInfo.error}`, 'error');
   return errInfo;
 }
 
@@ -117,7 +116,7 @@ function showPopupFallback() {
 }
 
 async function apiFetch(path, options = {}) {
-  if (!auth?.currentUser) throw new Error('Please sign in first.');
+  if (!auth?.currentUser) throw new Error('Veuillez vous connecter d’abord.');
   const token = await auth.currentUser.getIdToken();
   const res = await fetch(path, {
     ...options,
@@ -128,7 +127,7 @@ async function apiFetch(path, options = {}) {
     },
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(body.error || `Échec de la requête (${res.status})`);
   return body;
 }
 
@@ -219,7 +218,7 @@ function renderApps() {
   const container = el('apps-list');
   if (!state.apps.length) {
     container.innerHTML =
-      '<div class="empty-state">No family apps yet. Click <strong>Load Starter Catalog</strong> above to add Family Hub, Snap Helper, and 2 instant applets.</div>';
+      '<div class="empty-state">Aucune application pour le moment. Cliquez sur <strong>Charger / mettre à jour le catalogue</strong> ci-dessus.</div>';
     return;
   }
 
@@ -234,17 +233,17 @@ function renderApps() {
           <div class="item-meta">
             <strong>${escapeHtml(a.name)}</strong>
             <div class="chips">
-              <span class="chip">${a.deliveryMode === 'apk' ? 'Standalone APK' : 'Instant Applet'}</span>
+              <span class="chip">${a.deliveryMode === 'apk' ? 'App Android (APK)' : 'Applet instantané'}</span>
               <span class="chip">v${escapeHtml(a.latestVersionName)}</span>
               <span class="chip">${escapeHtml(a.modelAlias)}</span>
             </div>
           </div>
         </div>
         <p class="item-desc">${escapeHtml(a.description)}</p>
-        ${a.apkDownloadUrl ? `<div class="muted small">APK: <code>${escapeHtml(a.apkDownloadUrl.slice(0, 72))}</code></div>` : ''}
+        ${a.apkDownloadUrl ? `<div class="muted small">APK : <code>${escapeHtml(a.apkDownloadUrl.slice(0, 72))}</code></div>` : ''}
         <div class="item-actions">
-          <button class="btn btn-sm btn-ghost" data-edit-app="${escapeHtml(a.slug)}">Edit</button>
-          <button class="btn btn-sm btn-danger-ghost" data-delete-app="${escapeHtml(a.slug)}">Delete</button>
+          <button class="btn btn-sm btn-ghost" data-edit-app="${escapeHtml(a.slug)}">Modifier</button>
+          <button class="btn btn-sm btn-danger-ghost" data-delete-app="${escapeHtml(a.slug)}">Supprimer</button>
         </div>
       </div>`
     )
@@ -259,7 +258,7 @@ function renderApps() {
   container.querySelectorAll('[data-delete-app]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const slug = btn.dataset.deleteApp;
-      if (!confirm(`Remove "${slug}" from the family catalog?`)) return;
+      if (!confirm(`Retirer « ${slug} » du catalogue familial ?`)) return;
       try {
         await deleteDoc(doc(db, 'apps', slug));
       } catch (err) {
@@ -278,16 +277,15 @@ function populateAppForm(appItem) {
   el('app-mode').value = appItem.deliveryMode;
   el('app-model-alias').value = appItem.modelAlias;
   el('app-package').value = appItem.packageName || '';
-  el('app-version-name').value = appItem.latestVersionName || '1.0.0';
-  el('app-version-code').value = String(appItem.latestVersionCode || 1);
+  el('app-version-name').value = appItem.latestVersionName || '1.2.0';
+  el('app-version-code').value = String(appItem.latestVersionCode || 2);
   el('app-apk-url').value = appItem.apkDownloadUrl || '';
   el('app-apk-sha').value = appItem.apkSha256 || '';
   el('app-description').value = appItem.description;
   el('app-system-prompt').value = appItem.systemPrompt;
   el('app-quick-prompts').value = (appItem.quickPrompts || []).join(', ');
   el('app-form').dataset.editing = 'true';
-  el('app-form').dataset.createdAt = '';
-  el('app-submit-btn').textContent = 'Update App';
+  el('app-submit-btn').textContent = 'Mettre à jour';
   el('app-form-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
@@ -296,11 +294,11 @@ function resetAppForm() {
   el('app-slug').readOnly = false;
   el('app-accent').value = '#0F766E';
   el('app-emoji').value = '✨';
-  el('app-version-name').value = '1.0.0';
-  el('app-version-code').value = '1';
+  el('app-version-name').value = '1.2.0';
+  el('app-version-code').value = '2';
   el('app-model-alias').value = 'vision-default';
   delete el('app-form').dataset.editing;
-  el('app-submit-btn').textContent = 'Save App / Applet';
+  el('app-submit-btn').textContent = 'Enregistrer';
 }
 
 function renderDevices() {
@@ -308,7 +306,7 @@ function renderDevices() {
   const container = el('devices-list');
   if (!state.devices.length) {
     container.innerHTML =
-      '<div class="empty-state">No family phones paired yet. Use the form below to generate a one-scan QR code.</div>';
+      '<div class="empty-state">Aucun téléphone associé. Utilisez le formulaire ci-dessous pour générer un QR code.</div>';
     return;
   }
 
@@ -318,11 +316,11 @@ function renderDevices() {
       <div class="device-row ${d.revoked ? 'revoked' : ''}">
         <div>
           <strong>${escapeHtml(d.label)}</strong>
-          <div class="muted small">${escapeHtml(d.memberName)} · ${Number(d.requestsToday || 0)} / ${Number(d.dailyLimit || 100)} today</div>
+          <div class="muted small">${escapeHtml(d.memberName)} · ${Number(d.requestsToday || 0)} / ${Number(d.dailyLimit || 100)} aujourd’hui</div>
         </div>
         <div class="row-actions">
-          <span class="pill ${d.revoked ? 'pill-off' : 'pill-on'}">${d.revoked ? 'Revoked' : 'Active'}</span>
-          ${!d.revoked ? `<button class="btn btn-sm btn-danger-ghost" data-revoke="${escapeHtml(d.id)}">Revoke</button>` : ''}
+          <span class="pill ${d.revoked ? 'pill-off' : 'pill-on'}">${d.revoked ? 'Révoqué' : 'Actif'}</span>
+          ${!d.revoked ? `<button class="btn btn-sm btn-danger-ghost" data-revoke="${escapeHtml(d.id)}">Révoquer</button>` : ''}
         </div>
       </div>`
     )
@@ -330,10 +328,10 @@ function renderDevices() {
 
   container.querySelectorAll('[data-revoke]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!confirm('Revoke this phone? It will stop working immediately until re-paired.')) return;
+      if (!confirm('Révoquer ce téléphone ? Il perdra l’accès immédiatement jusqu’à une nouvelle association.')) return;
       try {
         await apiFetch(`/api/admin/devices/${btn.dataset.revoke}/revoke`, { method: 'POST' });
-        showBanner('Device access revoked.', 'info');
+        showBanner('Accès révoqué.', 'info');
       } catch (err) {
         showBanner(err.message, 'error');
       }
@@ -345,7 +343,7 @@ function renderRoutes() {
   renderStats();
   const container = el('routes-list');
   if (!state.routes.length) {
-    container.innerHTML = '<div class="empty-state">No model routes configured yet.</div>';
+    container.innerHTML = '<div class="empty-state">Aucune route IA configurée pour le moment.</div>';
     return;
   }
 
@@ -357,7 +355,7 @@ function renderRoutes() {
           <strong><code>${escapeHtml(r.alias)}</code></strong>
           <div class="muted small">${escapeHtml(r.provider)} · ${escapeHtml(r.modelId)} · max ${Number(r.maxTokens)} tokens</div>
         </div>
-        <button class="btn btn-sm btn-ghost" data-edit-route="${escapeHtml(r.alias)}">Swap</button>
+        <button class="btn btn-sm btn-ghost" data-edit-route="${escapeHtml(r.alias)}">Modifier</button>
       </div>`
     )
     .join('');
@@ -378,12 +376,12 @@ function renderRoutes() {
 function renderLogs() {
   const tbody = el('logs-body');
   if (!state.logs.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">No requests yet.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">Aucune requête pour le moment.</td></tr>';
     return;
   }
   tbody.innerHTML = state.logs
     .map((l) => {
-      const dt = l.createdAt?.toDate ? l.createdAt.toDate().toLocaleString() : 'just now';
+      const dt = l.createdAt?.toDate ? l.createdAt.toDate().toLocaleString('fr-FR') : 'à l’instant';
       return `
         <tr>
           <td>${escapeHtml(dt)}</td>
@@ -400,7 +398,7 @@ function bindForms() {
   el('seed-btn').addEventListener('click', async () => {
     try {
       const out = await apiFetch('/api/admin/seed-defaults', { method: 'POST' });
-      showBanner(`Starter catalog ready (${out.createdApps} apps, ${out.createdRoutes} model routes added).`, 'info');
+      showBanner(`Catalogue mis à jour (${out.createdApps} apps, ${out.createdRoutes} routes IA).`, 'info');
     } catch (err) {
       showBanner(err.message, 'error');
     }
@@ -421,8 +419,8 @@ function bindForms() {
       deliveryMode: el('app-mode').value,
       modelAlias: el('app-model-alias').value.trim() || 'vision-default',
       packageName: el('app-package').value.trim(),
-      latestVersionName: el('app-version-name').value.trim() || '1.0.0',
-      latestVersionCode: Math.max(1, parseInt(el('app-version-code').value || '1', 10)),
+      latestVersionName: el('app-version-name').value.trim() || '1.2.0',
+      latestVersionCode: Math.max(1, parseInt(el('app-version-code').value || '2', 10)),
       apkDownloadUrl: el('app-apk-url').value.trim(),
       apkSha256: el('app-apk-sha').value.trim().toLowerCase(),
       description: el('app-description').value.trim(),
@@ -439,7 +437,7 @@ function bindForms() {
     };
     try {
       await setDoc(doc(db, 'apps', slug), payload);
-      showBanner(`Saved "${payload.name}" to your family catalog.`, 'info');
+      showBanner(`« ${payload.name} » enregistrée dans le catalogue.`, 'info');
       resetAppForm();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `apps/${slug}`);
@@ -458,11 +456,11 @@ function bindForms() {
       });
       el('qr-image').src = out.qrDataUrl;
       el('qr-link').value = out.pairUri;
-      el('qr-title').textContent = `Scan with ${out.label} (${out.memberName})`;
+      el('qr-title').textContent = `Scanner avec ${out.label} (${out.memberName})`;
       el('qr-panel').hidden = false;
       el('device-form').reset();
       el('device-limit').value = '100';
-      showBanner(`Pairing QR ready for ${out.label}.`, 'info');
+      showBanner(`QR code prêt pour ${out.label}.`, 'info');
     } catch (err) {
       showBanner(err.message, 'error');
     }
@@ -470,7 +468,7 @@ function bindForms() {
 
   el('copy-link-btn').addEventListener('click', async () => {
     await navigator.clipboard.writeText(el('qr-link').value);
-    showBanner('Pairing link copied.', 'info');
+    showBanner('Lien d’association copié.', 'info');
   });
 
   el('route-form').addEventListener('submit', async (e) => {
@@ -490,7 +488,7 @@ function bindForms() {
     };
     try {
       await setDoc(doc(db, 'model_routes', alias), payload);
-      showBanner(`Updated model route "${alias}".`, 'info');
+      showBanner(`Route « ${alias} » mise à jour.`, 'info');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `model_routes/${alias}`);
     }
@@ -498,7 +496,7 @@ function bindForms() {
 
   el('test-ai-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    el('test-ai-output').textContent = 'Running test…';
+    el('test-ai-output').textContent = 'Test en cours…';
     try {
       const out = await apiFetch('/api/admin/test-ai', {
         method: 'POST',
@@ -509,7 +507,7 @@ function bindForms() {
       });
       el('test-ai-output').textContent = JSON.stringify(out, null, 2);
     } catch (err) {
-      el('test-ai-output').textContent = `Error: ${err.message}`;
+      el('test-ai-output').textContent = `Erreur : ${err.message}`;
     }
   });
 }
@@ -520,7 +518,7 @@ function initAuthUi() {
 
   if (!isProvisioned) {
     signInBtn.disabled = true;
-    showBanner('Cloud sign-in activates automatically once your live service is deployed.', 'info');
+    showBanner('La connexion s’activera automatiquement après le déploiement.', 'info');
     return;
   }
 
@@ -541,7 +539,7 @@ function initAuthUi() {
       ) {
         showPopupFallback();
       }
-      showBanner(err.message || 'Sign-in failed.', 'error');
+      showBanner(err.message || 'Échec de la connexion.', 'error');
     }
   });
 
@@ -551,7 +549,7 @@ function initAuthUi() {
     state.user = user;
     clearSubscriptions();
     if (user) {
-      el('user-pill').textContent = user.email || user.displayName || 'Signed in';
+      el('user-pill').textContent = user.email || user.displayName || 'Connecté';
       el('user-pill').hidden = false;
       signInBtn.hidden = true;
       signOutBtn.hidden = false;

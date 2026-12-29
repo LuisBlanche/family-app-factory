@@ -8,7 +8,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_app_icon"
         android:roundIcon="@drawable/ic_app_icon"
-        android:label="Snap Helper"
+        android:label="Aide Photo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 

@@ -12,14 +12,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 @Composable
 fun PushToTalkButton(
     onTranscript: (String) -> Unit,
     onUnavailable: (String) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Tap to Speak",
+    label: String = "Appuyer pour parler",
 ) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -42,12 +41,12 @@ fun PushToTalkButton(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask your question out loud")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Posez votre question à voix haute")
             }
             val started = runCatching { launcher.launch(intent) }.isSuccess
             if (!started) {
-                onUnavailable("Voice input is not installed on this phone. Please type your question below.")
+                onUnavailable("La dictée vocale n’est pas disponible sur ce téléphone. Écrivez votre question ci-dessous.")
             }
         },
         modifier = modifier.fillMaxWidth().height(54.dp),

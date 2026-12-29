@@ -76,7 +76,7 @@ fun StructuredResultCard(
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onReadAloud, modifier = Modifier.weight(1f)) {
-                    Text("Read Aloud")
+                    Text("Lire à voix haute")
                 }
                 OutlinedButton(
                     onClick = {
@@ -89,11 +89,11 @@ fun StructuredResultCard(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shareBody)
                         }
-                        context.startActivity(Intent.createChooser(intent, "Share answer"))
+                        context.startActivity(Intent.createChooser(intent, "Partager la réponse"))
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Share")
+                    Text("Partager")
                 }
             }
         }

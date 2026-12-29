@@ -48,7 +48,7 @@ import java.io.File
 @Composable
 fun SnapAndAskScreen(
     appTitle: String,
-    subtitle: String = "Snap a photo or ask out loud",
+    subtitle: String = "Prenez une photo ou posez votre question à voix haute",
     quickPrompts: List<String> = emptyList(),
     initialImageUri: Uri? = null,
     onSubmit: suspend (prompt: String, imageUri: Uri?) -> Result<StructuredAiResponse>,
@@ -89,7 +89,7 @@ fun SnapAndAskScreen(
     }
 
     val cameraPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCamera() else errorMsg = "Camera permission is needed to take a photo."
+        if (granted) launchCamera() else errorMsg = "L’autorisation appareil photo est nécessaire."
     }
 
     val pickGallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -99,7 +99,7 @@ fun SnapAndAskScreen(
     fun submit(overridePrompt: String? = null) {
         val finalPrompt = (overridePrompt ?: promptText).trim()
         if (finalPrompt.isEmpty() && selectedUri == null) {
-            errorMsg = "Take a photo, pick an image, or ask a question first."
+            errorMsg = "Prenez une photo, choisissez une image ou posez une question d’abord."
             return
         }
         errorMsg = null
@@ -110,7 +110,7 @@ fun SnapAndAskScreen(
             res.onSuccess {
                 reply = it
             }.onFailure { err ->
-                errorMsg = err.message ?: "Something went wrong. Please try again."
+                errorMsg = err.message ?: "Une erreur est survenue. Veuillez réessayer."
             }
         }
     }
@@ -134,7 +134,7 @@ fun SnapAndAskScreen(
                 },
                 modifier = Modifier.weight(1f).height(52.dp),
             ) {
-                Text("Take Photo")
+                Text("Prendre une photo")
             }
             OutlinedButton(
                 onClick = {
@@ -142,7 +142,7 @@ fun SnapAndAskScreen(
                 },
                 modifier = Modifier.weight(1f).height(52.dp),
             ) {
-                Text("Pick Photo")
+                Text("Galerie")
             }
         }
 
@@ -151,12 +151,12 @@ fun SnapAndAskScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Image(
                         bitmap = previewBitmap,
-                        contentDescription = "Selected photo",
+                        contentDescription = "Photo sélectionnée",
                         modifier = Modifier.fillMaxWidth().height(190.dp),
                         contentScale = ContentScale.Crop,
                     )
                     OutlinedButton(onClick = { selectedUri = null }, modifier = Modifier.align(Alignment.End)) {
-                        Text("Remove Photo")
+                        Text("Retirer la photo")
                     }
                 }
             }
@@ -191,7 +191,7 @@ fun SnapAndAskScreen(
         OutlinedTextField(
             value = promptText,
             onValueChange = { promptText = it },
-            label = { Text("Or type your question") },
+            label = { Text("Ou écrivez votre question") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4,
@@ -204,9 +204,9 @@ fun SnapAndAskScreen(
         ) {
             if (isLoading) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 8.dp))
-                Text("Thinking…")
+                Text("Réflexion…")
             } else {
-                Text("Ask Helper")
+                Text("Demander à l’assistant")
             }
         }
 

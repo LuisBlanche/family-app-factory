@@ -38,7 +38,10 @@ class TtsController(context: Context) {
         engine = TextToSpeech(context.applicationContext) { status ->
             isReady = status == TextToSpeech.SUCCESS
             if (isReady) {
-                engine?.language = Locale.getDefault()
+                val res = engine?.setLanguage(Locale.FRENCH)
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine?.language = Locale.getDefault()
+                }
                 engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) { isSpeaking = true }
                     override fun onDone(utteranceId: String?) { isSpeaking = false }
@@ -96,13 +99,13 @@ fun TtsReadbackBar(
                 onClick = { if (controller.isSpeaking) controller.stop() else controller.speak(spokenText) },
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (controller.isSpeaking) "Stop" else "Read Aloud")
+                Text(if (controller.isSpeaking) "Arrêter" else "Lire à voix haute")
             }
             OutlinedButton(onClick = { controller.speak(spokenText) }) {
-                Text("Replay")
+                Text("Relire")
             }
             OutlinedButton(onClick = { controller.toggleSlowRate() }) {
-                Text(if (controller.speechRate < 0.9f) "Slow" else "Normal")
+                Text(if (controller.speechRate < 0.9f) "Lent" else "Normal")
             }
         }
     }

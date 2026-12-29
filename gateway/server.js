@@ -98,10 +98,10 @@ function normalizeStructuredResponse(rawText, meta) {
     };
   }
 
-  const fallbackText = String(rawText || 'I could not generate an answer right now.').trim();
+  const fallbackText = String(rawText || 'Je ne peux pas générer de réponse pour le moment.').trim();
   return {
-    headline: fallbackText.split(/[.!?\n]/)[0].slice(0, 120) || 'Helpful Answer',
-    badge: 'Answer',
+    headline: fallbackText.split(/[.!?\n]/)[0].slice(0, 120) || 'Réponse',
+    badge: 'Réponse',
     summary: fallbackText.slice(0, 1200),
     bullets: [],
     warning: '',
@@ -111,28 +111,31 @@ function normalizeStructuredResponse(rawText, meta) {
 }
 
 function buildJsonInstruction(systemPrompt, language) {
-  const langLine = language ? `Respond in ${language}.` : 'Respond in the same language as the user question.';
+  const normalizedLang = String(language || '').trim().toLowerCase();
+  const langLine = !normalizedLang || normalizedLang === 'fr' || normalizedLang === 'french' || normalizedLang === 'français'
+    ? 'Réponds toujours en français naturel, clair et bienveillant.'
+    : `Réponds en ${language}.`;
   return [
-    systemPrompt || 'You are a warm, clear, practical family assistant.',
+    systemPrompt || 'Tu es un assistant familial chaleureux, clair et pratique.',
     langLine,
-    'Return ONLY a valid JSON object (no markdown fences) with these exact keys:',
-    '{ "headline": "short clear title", "badge": "1-2 word status badge", "summary": "2-3 plain-language sentences", "bullets": ["concise step or fact"], "warning": "optional safety or caution note or empty string", "spokenText": "natural 1-3 sentence read-aloud version for text-to-speech" }',
+    'Renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
+    '{ "headline": "titre court et clair", "badge": "badge court de 1 à 2 mots", "summary": "2 à 3 phrases simples", "bullets": ["étape ou fait concis"], "warning": "note de prudence optionnelle ou chaîne vide", "spokenText": "version naturelle de 1 à 3 phrases pour la lecture à voix haute" }',
   ].join('\n');
 }
 
 function demoFallbackResponse({ appSlug, prompt, hasImage, route, latencyMs, reason }) {
-  const topic = prompt && prompt.trim() ? prompt.trim().slice(0, 80) : (hasImage ? 'your photo' : 'your question');
+  const topic = prompt && prompt.trim() ? prompt.trim().slice(0, 80) : (hasImage ? 'votre photo' : 'votre question');
   return {
-    headline: hasImage ? 'Photo received (Demo Mode)' : 'Ready to help (Demo Mode)',
-    badge: 'Demo Mode',
-    summary: `Your Family AI Gateway received ${hasImage ? 'an image and ' : ''}a request for "${appSlug}" about ${topic}. ${reason}`,
+    headline: hasImage ? 'Photo reçue (Mode démo)' : 'Prêt à aider (Mode démo)',
+    badge: 'Démo',
+    summary: `Votre passerelle familiale a reçu ${hasImage ? 'une image et ' : ''}une demande pour « ${appSlug} » concernant ${topic}. ${reason}`,
     bullets: [
-      `Selected route: ${route.alias} (${route.provider} / ${route.modelId})`,
-      'Add GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY in Secret Manager to enable live AI answers.',
-      'Your device auth, daily quota, structured cards, and voice readback are all working end-to-end.',
+      `Route sélectionnée : ${route.alias} (${route.provider} / ${route.modelId})`,
+      'Ajoutez une clé GEMINI_API_KEY, OPENAI_API_KEY ou ANTHROPIC_API_KEY dans Secret Manager pour activer les réponses en direct.',
+      'L’association du téléphone, le quota quotidien, les cartes structurées et la lecture vocale fonctionnent.',
     ],
     warning: '',
-    spokenText: `Your family app is connected and working in demo mode. I received your request about ${topic}.`,
+    spokenText: `Votre application familiale est connectée en mode démo. J’ai bien reçu votre demande concernant ${topic}.`,
     meta: {
       provider: 'demo',
       modelId: route.modelId || 'demo-local',
@@ -146,7 +149,7 @@ function demoFallbackResponse({ appSlug, prompt, hasImage, route, latencyMs, rea
 async function callAiProvider({ route, systemPrompt, userPrompt, imageBase64, mimeType, language, appSlug }) {
   const startedAt = Date.now();
   const instruction = buildJsonInstruction(systemPrompt, language);
-  const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Please analyze this photo and explain it simply.' : 'Hello, how can you help?');
+  const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Analyse cette photo et explique-la simplement en français.' : 'Bonjour, comment peux-tu aider ?');
 
   const provider = route.provider || 'demo';
   const modelId = String(route.modelId || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim() || DEFAULT_GEMINI_MODEL;
@@ -363,12 +366,12 @@ async function callAiProvider({ route, systemPrompt, userPrompt, imageBase64, mi
     console.error('AI provider error:', err.message);
     return {
       response: {
-        headline: 'Could not reach the AI service',
-        badge: 'Error',
-        summary: 'Please try again in a moment. The family gateway had trouble getting a response from the configured model.',
+        headline: 'Impossible de joindre le service IA',
+        badge: 'Erreur',
+        summary: 'Réessayez dans un instant. La passerelle familiale n’a pas pu obtenir de réponse du modèle configuré.',
         bullets: [],
         warning: err.message.slice(0, 200),
-        spokenText: 'Sorry, I could not reach the helper right now. Please try again in a moment.',
+        spokenText: 'Désolé, je n’arrive pas à joindre l’assistant pour le moment. Réessayez dans un instant.',
         meta: {
           provider,
           modelId,
@@ -573,9 +576,9 @@ async function resolveHubInfo() {
   const { db: firestore } = ensureFirebaseAdmin();
   const fallback = {
     name: 'Family Hub',
-    versionName: '1.0.0',
-    apkDownloadUrl: process.env.FAMILY_HUB_APK_URL || 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.0.0/family-hub-release.apk',
-    description: 'Install once to unlock all your family apps, zero-login pairing, and instant AI applets.',
+    versionName: '1.2.0',
+    apkDownloadUrl: process.env.FAMILY_HUB_APK_URL || 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.2.0/family-hub-release.apk',
+    description: 'Installez une seule fois pour accéder à toutes vos apps familiales, à l’association sans connexion et aux applets instantanés.',
   };
   if (!firestore) {
     return fallback;
@@ -686,87 +689,87 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
     {
       slug: 'family-hub',
       name: 'Family Hub',
-      description: 'Your private family app store. Pair once by QR code for instant installs, updates, and applets.',
+      description: 'Votre boutique d’applications familiales privée. Associez une fois par QR code pour les installations, mises à jour et applets.',
       iconEmoji: '🏠',
       accentHex: '#2563EB',
       deliveryMode: 'apk',
       packageName: 'com.familyfactory.hub',
-      latestVersionCode: 1,
-      latestVersionName: '1.0.0',
-      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.0.0/family-hub-release.apk',
+      latestVersionCode: 2,
+      latestVersionName: '1.2.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.2.0/family-hub-release.apk',
       apkSha256: '',
       modelAlias: 'voice-default',
-      systemPrompt: 'You are the helpful Family Hub assistant.',
+      systemPrompt: 'Tu es l’assistant utile de Family Hub. Réponds toujours en français clair et simple.',
       inputModes: ['camera', 'voice', 'text'],
-      quickPrompts: ['Explain simply', 'Quick tip'],
+      quickPrompts: ['Expliquer simplement', 'Astuce rapide'],
     },
     {
       slug: 'snap-helper',
-      name: 'Snap Helper',
-      description: 'Snap a photo of any label, letter, plant, or appliance and ask out loud for simple answers.',
+      name: 'Aide Photo',
+      description: 'Prenez en photo une étiquette, un courrier, une plante ou un appareil et posez votre question à voix haute.',
       iconEmoji: '📷',
       accentHex: '#0F766E',
       deliveryMode: 'apk',
       packageName: 'com.familyfactory.snaphelper',
-      latestVersionCode: 1,
-      latestVersionName: '1.0.0',
-      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.0.0/snap-helper-release.apk',
+      latestVersionCode: 2,
+      latestVersionName: '1.2.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.2.0/snap-helper-release.apk',
       apkSha256: '',
       modelAlias: 'vision-default',
-      systemPrompt: 'You are Snap Helper, a warm everyday assistant for family members. Explain what is in the photo clearly, highlight any safety notes, and keep instructions simple.',
+      systemPrompt: 'Tu es Aide Photo, un assistant familial chaleureux pour le quotidien. Explique clairement ce qui est sur la photo en français, signale les précautions utiles et garde des étapes simples.',
       inputModes: ['camera', 'gallery', 'voice', 'text'],
-      quickPrompts: ['Explain simply', 'Translate & summarize', 'What is this?', 'Step-by-step help'],
+      quickPrompts: ['Expliquer simplement', 'Traduire & résumer', 'Qu’est-ce que c’est ?', 'Aide étape par étape'],
     },
     {
       slug: 'fridge-chef',
-      name: 'Fridge Chef',
-      description: 'Instant applet: photograph what is inside the fridge and get 2 quick family meal ideas.',
+      name: 'Chef Frigo',
+      description: 'Applet instantané : photographiez le contenu du frigo pour obtenir 2 idées de repas familiales rapides.',
       iconEmoji: '🍳',
       accentHex: '#C2410C',
       deliveryMode: 'applet',
       packageName: '',
       latestVersionCode: 1,
-      latestVersionName: '1.0.0',
+      latestVersionName: '1.2.0',
       apkDownloadUrl: '',
       apkSha256: '',
       modelAlias: 'vision-default',
-      systemPrompt: 'You are a practical home cook. Look at the ingredients visible in the photo and suggest 2 fast, tasty family meal ideas with simple steps.',
+      systemPrompt: 'Tu es un cuisinier pratique du quotidien. Regarde les ingrédients visibles sur la photo et propose en français 2 idées de repas rapides et savoureux avec des étapes simples.',
       inputModes: ['camera', 'gallery', 'voice', 'text'],
-      quickPrompts: ['15-min dinner ideas', 'Kid-friendly meal', 'What is missing?'],
+      quickPrompts: ['Dîner en 15 min', 'Idée enfants', 'Que manque-t-il ?'],
     },
     {
       slug: 'letter-explainer',
-      name: 'Letter Explainer',
-      description: 'Instant applet: snap official mail, bills, or medical forms for a calm plain-language summary.',
+      name: 'Décodeur Courrier',
+      description: 'Applet instantané : photographiez un courrier officiel, une facture ou un document médical pour un résumé clair.',
       iconEmoji: '✉️',
       accentHex: '#4338CA',
       deliveryMode: 'applet',
       packageName: '',
       latestVersionCode: 1,
-      latestVersionName: '1.0.0',
+      latestVersionName: '1.2.0',
       apkDownloadUrl: '',
       apkSha256: '',
       modelAlias: 'vision-default',
-      systemPrompt: 'You read official letters, bills, and instructions for family members. Summarize the main point, list deadlines or amounts clearly, and mention what action (if any) is needed.',
+      systemPrompt: 'Tu aides la famille à comprendre les courriers officiels, factures et notices. Résume l’essentiel en français, liste clairement les dates limites et montants, et indique l’action à faire.',
       inputModes: ['camera', 'gallery', 'voice', 'text'],
-      quickPrompts: ['Summarize & deadlines', 'Do I need to pay?', 'Translate to French'],
+      quickPrompts: ['Résumer & dates limites', 'Dois-je payer ?', 'Expliquer simplement'],
     },
     {
       slug: 'plant-care',
-      name: 'Plant Care',
-      description: 'Register your house plants, identify species by photo, track watering across the family, and diagnose sick plants with photo history.',
+      name: 'Mes Plantes',
+      description: 'Enregistrez les plantes de la maison, identifiez-les en photo, suivez les arrosages en famille et diagnostiquez les feuilles abîmées.',
       iconEmoji: '🌿',
       accentHex: '#15803D',
       deliveryMode: 'apk',
       packageName: 'com.familyfactory.plantcare',
-      latestVersionCode: 1,
-      latestVersionName: '1.1.0',
-      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.1.0/plant-care-release.apk',
+      latestVersionCode: 2,
+      latestVersionName: '1.2.0',
+      apkDownloadUrl: 'https://github.com/LuisBlanche/family-app-factory/releases/download/v1.2.0/plant-care-release.apk',
       apkSha256: '',
       modelAlias: 'vision-default',
-      systemPrompt: 'You are a helpful botanist and houseplant care specialist for a family home.',
+      systemPrompt: 'Tu es un botaniste bienveillant spécialiste des plantes d’intérieur. Réponds toujours en français clair et pratique.',
       inputModes: ['camera', 'gallery', 'voice', 'text'],
-      quickPrompts: ['Identify plant', 'Yellow leaves', 'Drooping stems', 'Watering advice'],
+      quickPrompts: ['Identifier la plante', 'Feuilles jaunes', 'Tiges tombantes', 'Conseils d’arrosage'],
     },
   ];
 
@@ -806,6 +809,19 @@ app.post('/api/admin/seed-defaults', requireAdmin, async (req, res) => {
         ...a,
         ownerId,
         createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      createdApps += 1;
+    } else if (snap.data().ownerId === ownerId) {
+      batch.update(ref, {
+        name: a.name,
+        description: a.description,
+        latestVersionCode: a.latestVersionCode,
+        latestVersionName: a.latestVersionName,
+        apkDownloadUrl: a.apkDownloadUrl,
+        apkSha256: a.apkSha256,
+        systemPrompt: a.systemPrompt,
+        quickPrompts: a.quickPrompts,
         updatedAt: FieldValue.serverTimestamp(),
       });
       createdApps += 1;
@@ -1084,57 +1100,60 @@ function serializeEvent(id, d) {
 }
 
 function buildStructuredTaskInstruction(task, context, schemaHint, language) {
-  const langLine = language ? `Respond in ${language}.` : 'Respond in the same language as the user question (default English).';
+  const normalizedLang = String(language || '').trim().toLowerCase();
+  const langLine = !normalizedLang || normalizedLang === 'fr' || normalizedLang === 'french' || normalizedLang === 'français'
+    ? 'Réponds toujours en français naturel, clair et bienveillant.'
+    : `Réponds en ${language}.`;
   const contextLine = context && Object.keys(context).length > 0
-    ? `Existing household record context: ${JSON.stringify(context)}`
+    ? `Contexte existant de la maison : ${JSON.stringify(context)}`
     : '';
 
   if (task === 'identify-plant') {
     return [
-      'You are an experienced houseplant botanist helping a family register a plant at home.',
+      'Tu es un botaniste expérimenté spécialiste des plantes d’intérieur qui aide une famille à enregistrer une plante chez elle.',
       langLine,
-      'Look at the plant photo and return ONLY a valid JSON object (no markdown fences) with these exact keys:',
+      'Regarde la photo et renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
       '{',
-      '  "commonName": "short everyday name (e.g. Monstera Deliciosa)",',
-      '  "scientificName": "Latin binomial name",',
-      '  "suggestedRoom": "one of: Living Room, Kitchen, Bedroom, Bathroom, Balcony, Garden",',
-      '  "lightLevel": "concise light needs (e.g. Bright indirect light)",',
+      '  "commonName": "nom courant court en français (ex: Monstera Deliciosa)",',
+      '  "scientificName": "nom scientifique latin",',
+      '  "suggestedRoom": "une valeur parmi : Salon, Cuisine, Chambre, Salle de bain, Balcon, Jardin",',
+      '  "lightLevel": "besoin en lumière concis en français (ex: Lumière vive indirecte)",',
       '  "wateringIntervalDays": 7,',
-      '  "humidityTip": "short humidity guidance",',
-      '  "petSafety": "Safe for pets or Toxic to cats/dogs (be specific)",',
-      '  "careSummary": "2-3 practical sentences covering watering, soil, and placement",',
-      '  "spokenText": "friendly 1-2 sentence read-aloud care intro"',
+      '  "humidityTip": "conseil court sur l’humidité en français",',
+      '  "petSafety": "Sans danger pour les animaux ou Toxique pour les chats/chiens (précise)",',
+      '  "careSummary": "2 à 3 phrases pratiques en français sur l’arrosage, le terreau et l’emplacement",',
+      '  "spokenText": "courte phrase chaleureuse de 1 à 2 phrases en français pour la lecture à voix haute"',
       '}',
-      'wateringIntervalDays must be an integer between 1 and 60.',
+      'wateringIntervalDays doit être un entier entre 1 et 60.',
     ].join('\n');
   }
 
   if (task === 'diagnose-plant') {
     return [
-      'You are a careful houseplant doctor diagnosing a plant photo for a family home.',
+      'Tu es un docteur des plantes attentif qui analyse la photo d’une plante d’intérieur pour une famille.',
       contextLine,
       langLine,
-      'Compare what you see in the photo against the plant species, room, watering schedule, and recent history above.',
-      'Return ONLY a valid JSON object (no markdown fences) with these exact keys:',
+      'Compare ce que tu vois sur la photo avec l’espèce, la pièce, la fréquence d’arrosage et l’historique récent ci-dessus.',
+      'Renvoie UNIQUEMENT un objet JSON valide (sans balises markdown) avec ces clés exactes :',
       '{',
       '  "healthStatus": "healthy" | "needs_attention" | "critical",',
-      '  "headline": "short clear diagnosis title",',
-      '  "likelyCause": "plain-language explanation of why this is likely happening",',
-      '  "confidence": "High" | "Medium" | "Low",',
-      '  "immediateActions": ["concrete step 1", "concrete step 2"],',
-      '  "whatToAvoid": ["common mistake to avoid"],',
+      '  "headline": "titre court et clair du diagnostic en français",',
+      '  "likelyCause": "explication simple en français de la cause probable",',
+      '  "confidence": "Élevée" | "Moyenne" | "Faible",',
+      '  "immediateActions": ["action concrète 1 en français", "action concrète 2 en français"],',
+      '  "whatToAvoid": ["erreur fréquente à éviter en français"],',
       '  "followUpDays": 3,',
-      '  "warning": "optional pest/mold/pet caution or empty string",',
-      '  "spokenText": "calm 1-3 sentence read-aloud summary"',
+      '  "warning": "alerte optionnelle parasite/moisissure/animaux en français ou chaîne vide",',
+      '  "spokenText": "résumé naturel de 1 à 3 phrases en français pour la lecture à voix haute"',
       '}',
     ].filter(Boolean).join('\n');
   }
 
   return [
-    'You are a helpful structured family app assistant.',
+    'Tu es un assistant familial utile répondant en JSON structuré.',
     contextLine,
     langLine,
-    schemaHint ? `Return ONLY a valid JSON object matching this schema: ${schemaHint}` : 'Return ONLY a valid JSON object with keys: headline, summary, bullets (array), warning, spokenText.',
+    schemaHint ? `Renvoie UNIQUEMENT un objet JSON valide respectant ce schéma : ${schemaHint}` : 'Renvoie UNIQUEMENT un objet JSON valide avec les clés : headline, summary, bullets (liste), warning, spokenText.',
   ].filter(Boolean).join('\n');
 }
 
@@ -1157,36 +1176,36 @@ async function callStructuredJsonModel({ route, instruction, userPrompt, imageBa
   const requestedModel = String(route.modelId || DEFAULT_GEMINI_MODEL).replace(/^models\//, '').trim() || DEFAULT_GEMINI_MODEL;
   const maxTokens = Math.max(400, Number(route.maxTokens || 1000));
   const temperature = typeof route.temperature === 'number' ? route.temperature : 0.3;
-  const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Please analyze this photo.' : 'Please respond.');
+  const promptText = (userPrompt && userPrompt.trim()) || (imageBase64 ? 'Analyse cette photo en français.' : 'Réponds en français.');
 
   const demoData = () => {
     if (task === 'identify-plant') {
       return {
-        commonName: 'Sample Houseplant',
+        commonName: 'Plante exemple',
         scientificName: 'Epipremnum aureum',
-        suggestedRoom: 'Living Room',
-        lightLevel: 'Bright indirect light',
+        suggestedRoom: 'Salon',
+        lightLevel: 'Lumière vive indirecte',
         wateringIntervalDays: 7,
-        humidityTip: 'Average home humidity is fine.',
-        petSafety: 'Check pet safety once live AI is connected.',
-        careSummary: 'Demo mode: mount an AI API key to identify real plants automatically.',
-        spokenText: 'Demo mode is active. You can edit the details and save your plant.',
+        humidityTip: 'Une humidité ambiante normale convient.',
+        petSafety: 'Vérifiez la toxicité une fois l’IA en direct activée.',
+        careSummary: 'Mode démo : ajoutez une clé API pour identifier vos vraies plantes automatiquement.',
+        spokenText: 'Le mode démo est actif. Vous pouvez modifier les détails et enregistrer votre plante.',
       };
     }
     if (task === 'diagnose-plant') {
       return {
         healthStatus: 'needs_attention',
-        headline: 'Demo health check',
-        likelyCause: 'No live AI key configured on the gateway.',
-        confidence: 'Low',
-        immediateActions: ['Check top 2 cm of soil before watering', 'Move out of harsh direct sun'],
-        whatToAvoid: ['Overwatering soggy soil'],
+        headline: 'Bilan de démonstration',
+        likelyCause: 'Aucune clé IA en direct n’est configurée sur la passerelle.',
+        confidence: 'Faible',
+        immediateActions: ['Vérifiez les 2 premiers cm de terreau avant d’arroser', 'Éloignez du soleil direct'],
+        whatToAvoid: ['Évitez l’excès d’eau dans un terreau détrempé'],
         followUpDays: 3,
         warning: '',
-        spokenText: 'Demo mode health check saved to your plant timeline.',
+        spokenText: 'Bilan de démonstration enregistré dans l’historique de votre plante.',
       };
     }
-    return { headline: 'Demo Response', summary: promptText, bullets: [], warning: '', spokenText: 'Demo mode active.' };
+    return { headline: 'Réponse démo', summary: promptText, bullets: [], warning: '', spokenText: 'Mode démo actif.' };
   };
 
   try {
@@ -1383,8 +1402,8 @@ app.post('/v1/apps/:slug/items', requireDevice, async (req, res) => {
       appSlug: slug,
       itemId: itemRef.id,
       eventType: 'registered',
-      title: 'Added to house',
-      summary: subtitle ? `Registered ${title} (${subtitle}).` : `Registered ${title}.`,
+      title: 'Ajoutée à la maison',
+      summary: subtitle ? `Enregistrée : ${title} (${subtitle}).` : `Enregistrée : ${title}.`,
       healthStatus: status,
       bullets: [],
       warning: '',
@@ -1467,8 +1486,8 @@ app.patch('/v1/apps/:slug/items/:id', requireDevice, async (req, res) => {
         appSlug: slug,
         itemId,
         eventType: 'watered',
-        title: 'Watered',
-        summary: `Watered by ${req.device.memberName}. Next check in ${intervalDays} day${intervalDays === 1 ? '' : 's'}.`,
+        title: 'Arrosée',
+        summary: `Arrosée par ${req.device.memberName}. Prochain arrosage dans ${intervalDays} jour${intervalDays > 1 ? 's' : ''}.`,
         healthStatus: '',
         bullets: [],
         warning: '',
